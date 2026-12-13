@@ -26,6 +26,7 @@ def upload(file_path):
     if missing:
         sys.exit(f"엑셀에 없는 열: {missing}\n실제 열: {list(df.columns)}")
 
+    codes = df["상품코드"] if "상품코드" in df.columns else pd.Series("", index=df.index)
     df = df[list(COLS)].rename(columns=COLS)
 
     # 번호가 숫자로 망가지는 것 방지 (689012345678.0 → 689012345678)
@@ -42,18 +43,29 @@ def upload(file_path):
     df["paid_amount"] = pd.to_numeric(
         df["paid_amount"].astype(str).str.replace(",", "").str.strip(), errors="coerce")
 
-    # 합포장: 운송장별 1, 2, 3... 줄번호
+    # 합포장 줄번호: 엑셀 행 순서가 바뀌어도 같은 번호가 나오게 정렬 후 1, 2, 3...
+    df["_code"] = codes.loc[df.index].astype(str)
+    df = df.sort_values(["tracking_no", "order_id", "_code", "item_name", "qty"],
+                        kind="stable", na_position="last")
     df["line_no"] = df.groupby("tracking_no").cumcount() + 1
+    df = df.drop(columns="_code")
 
     records = df.astype(object).where(df.notna(), None).to_dict(orient="records")
     if not records:
         print("올릴 데이터가 없습니다 (송장번호가 있는 행 0건).")
         return
 
-    for i in range(0, len(records), 1000):
-        batch = records[i:i + 1000]
-        supabase.table("outbound_raw").upsert(batch, on_conflict="tracking_no,line_no").execute()
-        print(f"{min(i + 1000, len(records))} / {len(records)}건 완료")
+    # 송장 단위로 '지우고 다시 넣기' → 엑셀에서 빠진 상품 줄이 Supabase에 남지 않음
+    trackings = list(dict.fromkeys(r["tracking_no"] for r in records))
+    done = 0
+    for i in range(0, len(trackings), 200):
+        chunk = set(trackings[i:i + 200])
+        batch = [r for r in records if r["tracking_no"] in chunk]
+        table = supabase.table("outbound_raw")
+        table.delete().in_("tracking_no", list(chunk)).execute()
+        table.upsert(batch, on_conflict="tracking_no,line_no").execute()
+        done += len(batch)
+        print(f"{done} / {len(records)}건 완료")
 
 
 # oms_sync.py 와 같은 폴더에 두면, 그 폴더의 downloads 를 그대로 씀
