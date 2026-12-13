@@ -52,3 +52,20 @@ python oms_sync.py
 | `chrome.exe를 찾지 못함` | `CHROME_PATHS`에 크롬 경로 추가 |
 | `테이블 키가 ...` | 예전 `osan_logistics.db` 삭제 후 재실행 |
 | `'...' 버튼 못 찾음` | 같은 폴더의 `debug_screen.png` 확인 |
+
+## 웹페이지 (GitHub Pages)
+
+`docs/index.html` = 오산센터 물류 관리 페이지. 데이터는 Supabase `docs` 테이블에 저장되어 여러 PC가 실시간 공유합니다.
+
+**처음 한 번**
+1. Supabase > SQL Editor 에서 `supabase_setup.sql` 실행 (`docs` 테이블 추가됨)
+2. Supabase > Authentication > Users > Add user 로 쓸 사람 계정(이메일·비밀번호) 만들기
+3. GitHub 저장소 > Settings > Pages > Branch `main`, 폴더 `/docs` > Save
+4. `https://hyobin82828282-bit.github.io/hhyo_neww/` 열기 → Supabase 주소·**anon public** 키 입력(PC마다 처음 한 번) → 로그인
+   - service 키는 절대 넣지 마세요 (`upload.py` 전용)
+
+**페이지를 고친 뒤**
+Claude에서 고친 페이지를 HTML로 다운로드 → `웹페이지_올리기.bat` 더블클릭.
+다운로드 폴더의 가장 최근 `오산센터 물류 관리*.html` 을 넣고 GitHub 에 올립니다. 1~2분 뒤 반영.
+
+점검: `node tests/supabase-db.check.js` → `OK`
