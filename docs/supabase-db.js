@@ -152,7 +152,7 @@
             gWait = null;
             if (r.error) return no({ code: "consent_required", message: r.error });
             gTok = r.access_token; gExp = Date.now() + (r.expires_in - 60) * 1000;
-            if (gBtn) gBtn.hidden = true;
+            if (gBtn) { gBtn.textContent = "✅ 구글 연결됨"; gBtn.style.background = "#62666d"; setTimeout(function () { gBtn.hidden = true; }, 3000); }
             ok();
           },
           error_callback: function (e) { gWait = null; no({ code: "consent_required", message: (e && e.type) || "구글 로그인 취소" }); }
@@ -167,11 +167,15 @@
       gBtn = document.createElement("button");
       gBtn.type = "button"; gBtn.textContent = "🔗 구글 시트 연결";
       gBtn.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:99998;padding:10px 14px;border:0;border-radius:8px;background:#1e8449;color:#fff;font:600 14px system-ui;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)";
-      gBtn.onclick = function () { gLogin().catch(function (e) { console.error(e); }); };
+      gBtn.onclick = function () { gLogin().catch(function (e) { console.error(e); gBtn.textContent = "⚠ 구글 연결 실패: " + ((e && e.message) || e) + " (다시 누르기)"; }); };
       document.body.appendChild(gBtn);
     }
+    gBtn.textContent = "🔗 구글 시트 연결"; gBtn.style.background = "#1e8449";
     gBtn.hidden = false;
   }
+  // 페이지가 열리면 바로 버튼 표시 (구글 작업을 기다리지 않음)
+  (document.body ? Promise.resolve() : new Promise(function (r) { addEventListener("DOMContentLoaded", r); }))
+    .then(function () { if (!gTok) gShowBtn(); });
   function gToken() {
     if (gTok && Date.now() < gExp) return Promise.resolve(gTok);
     var act = navigator.userActivation && navigator.userActivation.isActive;
