@@ -413,13 +413,28 @@ def save_location_stock(file_path):
     print(f"로케이션재고 DB: {today} {len(df)}행 / 재고수량 합계 {int(total):,} 저장{note}")
 
 
+def upload_to_supabase(file_path):
+    """방금 받은 통합관리 엑셀을 Supabase(outbound_raw)에도 올림 (upload.py 사용)"""
+    if not (os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SERVICE_KEY")):
+        print("Supabase 업로드 건너뜀 (SUPABASE_URL / SUPABASE_SERVICE_KEY 미설정)")
+        return
+    try:
+        from upload import upload
+        print(f"Supabase 업로드: {file_path}")
+        upload(file_path)
+    except (Exception, SystemExit) as e:  # 업로드 실패해도 나머지 수집은 계속
+        print(f"Supabase 업로드 실패: {e}")
+
+
 def main():
     os.makedirs(DOWNLOAD_DIR, exist_ok=True)
     with sync_playwright() as p:
         page = open_oms_page(p)
         ensure_login(page)
         select_shipper(page)
-        save_to_sqlite(download_orders(page))  # 받자마자 저장 (뒤 단계 실패해도 남음)
+        order_file = download_orders(page)
+        save_to_sqlite(order_file)  # 받자마자 저장 (뒤 단계 실패해도 남음)
+        upload_to_supabase(order_file)
         save_location_stock(download_location_stock(page))
 
 
