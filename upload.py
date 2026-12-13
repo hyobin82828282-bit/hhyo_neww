@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 import pandas as pd
 from supabase import create_client
 
@@ -55,15 +56,22 @@ def upload(file_path):
         print("올릴 데이터가 없습니다 (송장번호가 있는 행 0건).")
         return
 
-    # 송장 단위로 '지우고 다시 넣기' → 엑셀에서 빠진 상품 줄이 Supabase에 남지 않음
+    # 송장 단위 '지우고 다시 넣기'를 Supabase 함수(replace_outbound) 하나로 처리
+    #  → 묶음마다 전부 성공 or 전부 취소. 끊겨도 기존 데이터 그대로, 다시 실행하면 이어짐
     trackings = list(dict.fromkeys(r["tracking_no"] for r in records))
     done = 0
     for i in range(0, len(trackings), 200):
         chunk = set(trackings[i:i + 200])
         batch = [r for r in records if r["tracking_no"] in chunk]
-        table = supabase.table("outbound_raw")
-        table.delete().in_("tracking_no", list(chunk)).execute()
-        table.upsert(batch, on_conflict="tracking_no,line_no").execute()
+        for attempt in range(1, 4):  # 네트워크 끊김 대비 3번까지 재시도
+            try:
+                supabase.rpc("replace_outbound", {"rows": batch}).execute()
+                break
+            except Exception as e:
+                if attempt == 3:
+                    raise RuntimeError(f"{done}건까지 반영, 나머지 실패 (다시 실행하면 됨): {e}")
+                print(f"  재시도 {attempt}/2: {e}")
+                time.sleep(3 * attempt)
         done += len(batch)
         print(f"{done} / {len(records)}건 완료")
 
