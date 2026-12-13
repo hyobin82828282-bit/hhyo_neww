@@ -118,8 +118,122 @@
     }
   };
 
+  // ---- 구글 시트·드라이브 (Claude 커넥터 대신 Google API 직접) ----
+  // 페이지는 mcp.callTool("Google Sheets"|"Google Drive", 도구, 입력) 으로 부름 → 같은 모양으로 응답
+  var GOOGLE_CLIENT_ID = ""; // Google Cloud > 사용자 인증 정보 > OAuth 클라이언트 ID (비우면 처음 한 번 물어봄)
+  var GLS = "ob_google_client_v1";
+  var gTok = null, gExp = 0, gClient = null, gWait = null, gBtn = null;
+  function gClientId() {
+    var id = GOOGLE_CLIENT_ID || localStorage.getItem(GLS) || "";
+    if (!id) {
+      id = (prompt("구글 OAuth 클라이언트 ID (xxxx.apps.googleusercontent.com)") || "").trim();
+      if (id) localStorage.setItem(GLS, id);
+    }
+    return id;
+  }
+  function gLoad() {
+    if (window.google && google.accounts && google.accounts.oauth2) return Promise.resolve();
+    return new Promise(function (ok, no) {
+      var s = document.createElement("script"); s.src = "https://accounts.google.com/gsi/client";
+      s.onload = ok; s.onerror = function () { no({ code: "server_unavailable", message: "구글 로그인 스크립트를 못 불러왔어요" }); };
+      document.head.appendChild(s);
+    });
+  }
+  function gLogin() { // 클릭 직후에만 호출 (팝업 차단 방지)
+    var id = gClientId();
+    if (!id) return Promise.reject({ code: "consent_required", message: "구글 클라이언트 ID가 없어요" });
+    return gLoad().then(function () {
+      if (gWait) return gWait;
+      gWait = new Promise(function (ok, no) {
+        gClient = google.accounts.oauth2.initTokenClient({
+          client_id: id,
+          scope: "https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/drive",
+          callback: function (r) {
+            gWait = null;
+            if (r.error) return no({ code: "consent_required", message: r.error });
+            gTok = r.access_token; gExp = Date.now() + (r.expires_in - 60) * 1000;
+            if (gBtn) gBtn.hidden = true;
+            ok();
+          },
+          error_callback: function (e) { gWait = null; no({ code: "consent_required", message: (e && e.type) || "구글 로그인 취소" }); }
+        });
+        gClient.requestAccessToken();
+      });
+      return gWait;
+    });
+  }
+  function gShowBtn() {
+    if (!gBtn) {
+      gBtn = document.createElement("button");
+      gBtn.type = "button"; gBtn.textContent = "🔗 구글 시트 연결";
+      gBtn.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:99998;padding:10px 14px;border:0;border-radius:8px;background:#1e8449;color:#fff;font:600 14px system-ui;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)";
+      gBtn.onclick = function () { gLogin().catch(function (e) { console.error(e); }); };
+      document.body.appendChild(gBtn);
+    }
+    gBtn.hidden = false;
+  }
+  function gToken() {
+    if (gTok && Date.now() < gExp) return Promise.resolve(gTok);
+    var act = navigator.userActivation && navigator.userActivation.isActive;
+    if (act) return gLogin().then(function () { return gTok; }); // '지금 맞추기' 등 클릭 직후면 바로 로그인 창
+    gShowBtn();
+    return Promise.reject({ code: "consent_required", message: "구글 연결 필요" });
+  }
+  function gFetch(method, url, body) {
+    return gToken().then(function (t) {
+      return fetch(url, {
+        method: method,
+        headers: Object.assign({ Authorization: "Bearer " + t }, body ? { "Content-Type": "application/json" } : {}),
+        body: body ? JSON.stringify(body) : undefined
+      }).catch(function (e) { throw { code: "server_unavailable", message: String(e && e.message || e) }; });
+    }).then(function (res) {
+      return res.text().then(function (txt) {
+        var j = null; try { j = txt ? JSON.parse(txt) : {}; } catch (e) { j = { raw: txt }; }
+        if (res.ok) return j;
+        var msg = res.status + " " + ((j && j.error && (j.error.status || "") + " " + (j.error.message || "")) || txt).trim();
+        if (res.status === 401) { gTok = null; gShowBtn(); throw { code: "consent_required", message: msg }; }
+        if (res.status === 429) throw { code: "rate_limited", message: msg };
+        if (res.status >= 500) throw { code: "upstream_error", message: msg };
+        throw { code: "tool_error", message: msg };
+      });
+    });
+  }
+  var SH = "https://sheets.googleapis.com/v4/spreadsheets/", DR = "https://www.googleapis.com/drive/v3/files/";
+  function enc(s) { return encodeURIComponent(s); }
+  var gTools = {
+    "Google Sheets": {
+      get_spreadsheet: function (a) {
+        var p = [];
+        if (a.includeGridData) p.push("includeGridData=true");
+        (a.ranges || []).forEach(function (r) { p.push("ranges=" + enc(r)); });
+        if (a.fields && a.fields.length) p.push("fields=" + enc([].concat(a.fields).map(function (f) { return f.replace(/\./g, "/"); }).join(",")));
+        return gFetch("GET", SH + enc(a.spreadsheetId) + (p.length ? "?" + p.join("&") : ""));
+      },
+      update_values: function (a) {
+        return gFetch("PUT", SH + enc(a.spreadsheetId) + "/values/" + enc(a.range) + "?valueInputOption=USER_ENTERED",
+          { range: a.range, values: a.values });
+      },
+      update_spreadsheet: function (a) { return gFetch("POST", SH + enc(a.spreadsheetId) + ":batchUpdate", { requests: a.requests }); },
+      batch_clear_values: function (a) { return gFetch("POST", SH + enc(a.spreadsheetId) + "/values:batchClear", { ranges: a.ranges }); }
+    },
+    "Google Drive": {
+      copy_file: function (a) {
+        var b = { name: a.title }; if (a.parentId) b.parents = [a.parentId];
+        return gFetch("POST", DR + enc(a.fileId) + "/copy?supportsAllDrives=true&fields=id,name", b);
+      }
+    }
+  };
+  var mcp = {
+    callTool: function (server, tool, input) {
+      var f = gTools[server] && gTools[server][tool];
+      if (!f) return Promise.reject({ code: "not_in_manifest", server: server, message: tool + " 은(는) 지원하지 않아요" });
+      return f(input || {}).then(function (j) { return { payload: j }; }, function (e) { e.server = server; throw e; });
+    }
+  };
+
   window.claude = {
     use: function (name) {
+      if (name === "mcp") return Promise.resolve(mcp);
       if (name === "downloads") return Promise.resolve(downloads);
       if (name === "db") return ready.then(function () { return db; });
       return Promise.resolve(null);

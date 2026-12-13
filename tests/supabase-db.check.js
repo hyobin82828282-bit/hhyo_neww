@@ -20,7 +20,10 @@ function q() { // 아주 작은 가짜 쿼리 빌더
   return b;
 }
 global.localStorage = { getItem: () => JSON.stringify({ url: "u", key: "k" }), setItem() {}, removeItem() {} };
-global.document = { body: {} };
+const added = [];
+global.document = { body: { appendChild: e => added.push(e) }, head: { appendChild() {} }, createElement: () => ({ style: {} }) };
+Object.defineProperty(global, "navigator", { value: { userActivation: { isActive: false } }, configurable: true });
+global.prompt = () => "";
 global.window = global;
 global.supabase = { createClient: () => ({
   auth: { getSession: () => Promise.resolve({ data: { session: {} } }) },
@@ -51,5 +54,32 @@ eval(fs.readFileSync(path.join(__dirname, "../docs/supabase-db.js"), "utf8"));
   un();
   assert.equal((await db.doc("claims/c1").get()).exists, false);
   assert.ok(await claude.use("downloads"));
+
+  // 구글: 로그인 전 자동 호출 → consent_required + 연결 버튼
+  const mcp = await claude.use("mcp");
+  await assert.rejects(mcp.callTool("Google Sheets", "get_spreadsheet", { spreadsheetId: "S" }), e => e.code === "consent_required");
+  assert.equal(added.at(-1).textContent, "🔗 구글 시트 연결", "연결 버튼 표시");
+  await assert.rejects(mcp.callTool("Google Sheets", "nope", {}), e => e.code === "not_in_manifest");
+
+  // 클릭 직후 → 로그인 후 API 호출
+  const calls = [];
+  global.localStorage.getItem = k => k === "ob_google_client_v1" ? "cid" : JSON.stringify({ url: "u", key: "k" });
+  global.google = { accounts: { oauth2: { initTokenClient: o => ({ requestAccessToken() { o.callback({ access_token: "T", expires_in: 3600 }); } }) } } };
+  global.fetch = (url, o) => { calls.push([o.method, url, o.headers.Authorization, o.body && JSON.parse(o.body)]);
+    const st = /NOTFOUND/.test(url) ? 404 : 200;
+    return Promise.resolve({ ok: st === 200, status: st, text: () => Promise.resolve(st === 200 ? '{"id":"NEW","sheets":[]}' : '{"error":{"status":"NOT_FOUND","message":"x"}}') }); };
+  navigator.userActivation.isActive = true;
+  const r = await mcp.callTool("Google Drive", "copy_file", { fileId: "TPL", parentId: "F", title: "제목" });
+  assert.equal(r.payload.id, "NEW");
+  assert.deepEqual(calls[0], ["POST", "https://www.googleapis.com/drive/v3/files/TPL/copy?supportsAllDrives=true&fields=id,name", "Bearer T", { name: "제목", parents: ["F"] }]);
+  navigator.userActivation.isActive = false; // 토큰 있으면 클릭 없어도 됨
+  await mcp.callTool("Google Sheets", "get_spreadsheet", { spreadsheetId: "S", includeGridData: true, ranges: ["'일반'!A1:B2"], fields: ["sheets.properties.title"] });
+  assert.equal(calls[1][1], "https://sheets.googleapis.com/v4/spreadsheets/S?includeGridData=true&ranges='%EC%9D%BC%EB%B0%98'!A1%3AB2&fields=sheets%2Fproperties%2Ftitle");
+  await mcp.callTool("Google Sheets", "update_values", { spreadsheetId: "S", range: "A1", values: [[1]] });
+  assert.equal(calls[2][0] + " " + calls[2][1], "PUT https://sheets.googleapis.com/v4/spreadsheets/S/values/A1?valueInputOption=USER_ENTERED");
+  await mcp.callTool("Google Sheets", "batch_clear_values", { spreadsheetId: "S", ranges: ["A2"] });
+  await mcp.callTool("Google Sheets", "update_spreadsheet", { spreadsheetId: "S", requests: [{ deleteSheet: { sheetId: 1 } }] });
+  assert.deepEqual(calls.slice(3).map(c => c[1]), ["https://sheets.googleapis.com/v4/spreadsheets/S/values:batchClear", "https://sheets.googleapis.com/v4/spreadsheets/S:batchUpdate"]);
+  await assert.rejects(mcp.callTool("Google Sheets", "get_spreadsheet", { spreadsheetId: "NOTFOUND" }), e => e.code === "tool_error" && /NOT_FOUND/.test(e.message));
   console.log("OK");
 })().catch(e => { console.error(e); process.exit(1); });
