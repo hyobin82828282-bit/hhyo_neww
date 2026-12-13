@@ -50,6 +50,8 @@ def upload(file_path):
                         kind="stable", na_position="last")
     df["line_no"] = df.groupby("tracking_no").cumcount() + 1
     df = df.drop(columns="_code")
+    df["item_code"] = (codes.loc[df.index].astype(str).str.replace(r"\.0$", "", regex=True).str.strip()
+                       .replace({"nan": None, "None": None, "": None}))
 
     records = df.astype(object).where(df.notna(), None).to_dict(orient="records")
     if not records:

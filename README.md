@@ -67,6 +67,11 @@ python oms_sync.py
 4. `https://hyobin82828282-bit.github.io/hhyo_neww/` 열기 → Supabase 주소·**anon public** 키 입력(PC마다 처음 한 번) → 로그인
    - service 키는 절대 넣지 마세요 (`upload.py` 전용)
 
+**송장 조회 = 통합내역 + OMS 주문**
+- 클레임 추가 · 택배사고 사진 · 고객반품에서 송장을 조회하면, 올린 통합내역을 먼저 찾고 없으면 `실행.bat`이 쌓은 OMS 주문(`outbound_raw`)에서 찾습니다.
+- OMS 주문에서 찾으면 "OMS 주문에서 조회 완료"로 나오고, 날짜는 출고일이 아니라 주문확인일입니다.
+- 이 기능을 켜려면 `supabase_setup.sql`을 SQL Editor에서 한 번 더 실행하세요. (로그인한 사람만 읽기 권한 + 상품코드 열 추가)
+
 **구글 시트·드라이브 연동 (처음 한 번)**
 1. https://console.cloud.google.com → 새 프로젝트 만들기
 2. API 및 서비스 > 라이브러리 → **Google Sheets API**, **Google Drive API** 사용 설정
