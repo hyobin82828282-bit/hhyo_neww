@@ -166,7 +166,7 @@
     if (!gBtn) {
       gBtn = document.createElement("button");
       gBtn.type = "button"; gBtn.textContent = "🔗 구글 시트 연결";
-      gBtn.style.cssText = "padding:3px 10px;border:1px solid;border-radius:999px;font:600 12px/1.4 inherit;cursor:pointer;white-space:nowrap";
+      gBtn.style.cssText = "padding:3px 10px;border:1px solid;border-radius:999px;font:600 10px/1.4 inherit;cursor:pointer;white-space:nowrap";
       var spot = document.getElementById("sync"); // 위쪽 '실시간 공유 중' 옆
       if (!spot) gBtn.style.cssText += ";position:fixed;right:12px;top:12px;z-index:99998";
       gBtn.onclick = function () { gLogin().catch(function (e) { console.error(e); gBtn.style.color = "var(--red,#c0392b)"; gBtn.style.borderColor = "var(--red,#c0392b)"; gBtn.style.background = "var(--red-soft,#fbe5e2)"; gBtn.textContent = "⚠ 구글 연결 실패: " + ((e && e.message) || e) + " (다시 누르기)"; }); };
