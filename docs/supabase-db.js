@@ -152,7 +152,7 @@
             gWait = null;
             if (r.error) return no({ code: "consent_required", message: r.error });
             gTok = r.access_token; gExp = Date.now() + (r.expires_in - 60) * 1000;
-            if (gBtn) { gBtn.textContent = "✅ 구글 연결됨"; gBtn.style.background = "#62666d"; setTimeout(function () { gBtn.hidden = true; }, 3000); }
+            if (gBtn) { gBtn.textContent = "✅ 구글 연결됨"; gBtn.style.color = "var(--ok,#2f7d4f)"; gBtn.style.borderColor = "var(--ok,#2f7d4f)"; gBtn.style.background = "var(--ok-soft,#e3f2e8)"; setTimeout(function () { gBtn.hidden = true; }, 3000); }
             ok();
           },
           error_callback: function (e) { gWait = null; no({ code: "consent_required", message: (e && e.type) || "구글 로그인 취소" }); }
@@ -166,11 +166,13 @@
     if (!gBtn) {
       gBtn = document.createElement("button");
       gBtn.type = "button"; gBtn.textContent = "🔗 구글 시트 연결";
-      gBtn.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:99998;padding:10px 14px;border:0;border-radius:8px;background:#1e8449;color:#fff;font:600 14px system-ui;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.25)";
-      gBtn.onclick = function () { gLogin().catch(function (e) { console.error(e); gBtn.textContent = "⚠ 구글 연결 실패: " + ((e && e.message) || e) + " (다시 누르기)"; }); };
-      document.body.appendChild(gBtn);
+      gBtn.style.cssText = "padding:3px 10px;border:1px solid;border-radius:999px;font:600 12px/1.4 inherit;cursor:pointer;white-space:nowrap";
+      var spot = document.getElementById("sync"); // 위쪽 '실시간 공유 중' 옆
+      if (!spot) gBtn.style.cssText += ";position:fixed;right:12px;top:12px;z-index:99998";
+      gBtn.onclick = function () { gLogin().catch(function (e) { console.error(e); gBtn.style.color = "var(--red,#c0392b)"; gBtn.style.borderColor = "var(--red,#c0392b)"; gBtn.style.background = "var(--red-soft,#fbe5e2)"; gBtn.textContent = "⚠ 구글 연결 실패: " + ((e && e.message) || e) + " (다시 누르기)"; }); };
+      spot ? spot.parentNode.appendChild(gBtn) : document.body.appendChild(gBtn);
     }
-    gBtn.textContent = "🔗 구글 시트 연결"; gBtn.style.background = "#1e8449";
+    gBtn.textContent = "🔗 구글 연결"; gBtn.style.color = "var(--accent,#2b5fd9)"; gBtn.style.borderColor = "var(--accent,#2b5fd9)"; gBtn.style.background = "var(--accent-soft,#e8eefc)";
     gBtn.hidden = false;
   }
   // 페이지가 열리면 바로 버튼 표시 (구글 작업을 기다리지 않음)
