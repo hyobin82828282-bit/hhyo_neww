@@ -32,8 +32,12 @@ CHROME_PATHS = [
 ]
 LOCATION_STOCK_URL = "https://oms.ourbox.co.kr/wm/stock/sach/sachList.do"  # 비우면 메뉴 클릭으로 이동
 MANAGE_URL = "https://oms.ourbox.co.kr/om/order/manage/manageList.do"
-OMS_ID = os.environ["OMS_ID"]
-OMS_PW = os.environ["OMS_PW"]
+OMS_ID = os.environ.get("OMS_ID", "")
+OMS_PW = os.environ.get("OMS_PW", "")
+if not OMS_ID or not OMS_PW:
+    sys.exit("OMS_ID / OMS_PW 가 설정되지 않음.\n"
+             "같은 cmd 창에서 먼저 실행하세요:\n"
+             "  set OMS_ID=아이디\n  set OMS_PW=비밀번호\n  python oms_sync.py")
 # 화주사: 기본 목우촌, 실행할 때 이름을 붙이면 그 화주사로 (예: python oms_sync.py 빙그레)
 SHIPPER = sys.argv[1] if len(sys.argv) > 1 else "목우촌"
 
