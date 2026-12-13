@@ -21,7 +21,7 @@ function q() { // 아주 작은 가짜 쿼리 빌더
 }
 global.localStorage = { getItem: () => JSON.stringify({ url: "u", key: "k" }), setItem() {}, removeItem() {} };
 const added = [];
-global.document = { body: { appendChild: e => added.push(e) }, head: { appendChild() {} }, createElement: () => ({ style: {} }) };
+global.document = { body: { appendChild: e => added.push(e) }, head: { appendChild() {} }, createElement: () => ({ style: {} }), getElementById: () => null };
 Object.defineProperty(global, "navigator", { value: { userActivation: { isActive: false } }, configurable: true });
 global.prompt = () => "";
 global.window = global;
@@ -58,7 +58,7 @@ eval(fs.readFileSync(path.join(__dirname, "../docs/supabase-db.js"), "utf8"));
   // 구글: 로그인 전 자동 호출 → consent_required + 연결 버튼
   const mcp = await claude.use("mcp");
   await assert.rejects(mcp.callTool("Google Sheets", "get_spreadsheet", { spreadsheetId: "S" }), e => e.code === "consent_required");
-  assert.equal(added.at(-1).textContent, "🔗 구글 시트 연결", "연결 버튼 표시");
+  assert.equal(added.at(-1).textContent, "🔗 구글 연결", "연결 버튼 표시");
   await assert.rejects(mcp.callTool("Google Sheets", "nope", {}), e => e.code === "not_in_manifest");
 
   // 클릭 직후 → 로그인 후 API 호출
