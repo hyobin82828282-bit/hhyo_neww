@@ -12,7 +12,15 @@ pip install playwright pandas openpyxl
 
 ## 실행
 
-**같은 cmd 창에서** 아래 3줄을 차례로 실행합니다. (`set`은 그 창에서만 유효)
+1. `oms_sync.py`가 있는 폴더로 이동합니다. (예: 바탕화면 `OMS` 폴더)
+
+```
+cd /d %USERPROFILE%\Desktop\OMS
+```
+
+   팁: 탐색기에서 그 폴더를 열고 주소창에 `cmd` 입력 후 Enter 하면 바로 그 폴더에서 cmd가 열립니다.
+
+2. **같은 cmd 창에서** 아래 3줄을 차례로 실행합니다. (`set`은 그 창에서만 유효)
 
 ```
 set OMS_ID=아이디
@@ -26,6 +34,9 @@ python oms_sync.py
 
 | 증상 | 해결 |
 |---|---|
+| `'oms_sync.py'은(는) 내부 또는 외부 명령...이 아닙니다` | 앞에 `python`을 붙이고(`python oms_sync.py`), 파일이 있는 폴더로 `cd` 한 뒤 실행 |
+| `can't open file ... oms_sync.py` | 파일이 있는 폴더로 `cd` 후 실행 |
+| `'python'은(는) 내부 또는 외부 명령...` | python.org에서 Python 설치 시 "Add python.exe to PATH" 체크 |
 | `OMS_ID / OMS_PW 가 설정되지 않음` | 같은 cmd 창에서 `set` 후 실행 |
 | `No module named ...` | `pip install playwright pandas openpyxl` |
 | `크롬 연결 실패` | 열린 크롬 창을 모두 닫고 다시 실행 |
