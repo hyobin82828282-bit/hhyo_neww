@@ -56,5 +56,16 @@ def upload(file_path):
         print(f"{min(i + 1000, len(records))} / {len(records)}건 완료")
 
 
+def latest_excel(folder="./downloads"):
+    """downloads 폴더에서 가장 최근에 저장된 엑셀 파일"""
+    files = [os.path.join(folder, f) for f in os.listdir(folder)
+             if f.lower().endswith((".xlsx", ".xls")) and not f.startswith("~$")]
+    if not files:
+        sys.exit(f"{folder} 폴더에 엑셀 파일이 없습니다.")
+    return max(files, key=os.path.getmtime)
+
+
 if __name__ == "__main__":
-    upload(sys.argv[1] if len(sys.argv) > 1 else "./downloads/통합관리 (1).xlsx")
+    path = sys.argv[1] if len(sys.argv) > 1 else latest_excel()
+    print(f"업로드 파일: {path}")
+    upload(path)
