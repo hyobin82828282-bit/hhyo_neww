@@ -56,12 +56,18 @@ def upload(file_path):
         print(f"{min(i + 1000, len(records))} / {len(records)}건 완료")
 
 
-def latest_excel(folder="./downloads"):
-    """downloads 폴더에서 가장 최근에 저장된 엑셀 파일"""
+# oms_sync.py 와 같은 폴더에 두면, 그 폴더의 downloads 를 그대로 씀
+DOWNLOAD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "downloads")
+
+
+def latest_excel(folder=DOWNLOAD_DIR):
+    """oms_sync.py 가 받은 '통합관리_화주사_시각.xlsx' 중 가장 최근 파일"""
+    if not os.path.isdir(folder):
+        sys.exit(f"폴더가 없습니다: {folder}\nupload.py 를 oms_sync.py 와 같은 폴더에 두세요.")
     files = [os.path.join(folder, f) for f in os.listdir(folder)
-             if f.lower().endswith((".xlsx", ".xls")) and not f.startswith("~$")]
+             if f.startswith("통합관리") and f.lower().endswith(".xlsx")]
     if not files:
-        sys.exit(f"{folder} 폴더에 엑셀 파일이 없습니다.")
+        sys.exit(f"{folder} 에 통합관리 엑셀이 없습니다. oms_sync.py 를 먼저 실행하세요.")
     return max(files, key=os.path.getmtime)
 
 
