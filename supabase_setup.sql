@@ -2,6 +2,7 @@
 
 -- 1) 결제 금액 열 + 권한
 alter table public.outbound_raw add column if not exists paid_amount numeric;
+alter table public.outbound_raw add column if not exists item_code text;   -- 상품코드 (클레임 품목코드용)
 grant select, insert, update, delete on public.outbound_raw to service_role;
 grant usage, select on all sequences in schema public to service_role;  -- id 자동번호용
 
@@ -19,8 +20,8 @@ begin
      select r.tracking_no from jsonb_populate_recordset(null::public.outbound_raw, rows) r);
 
   insert into public.outbound_raw
-         (tracking_no, line_no, order_id, out_date, channel, receiver, item_name, qty, paid_amount)
-  select  tracking_no, line_no, order_id, out_date, channel, receiver, item_name, qty, paid_amount
+         (tracking_no, line_no, order_id, out_date, channel, receiver, item_name, item_code, qty, paid_amount)
+  select  tracking_no, line_no, order_id, out_date, channel, receiver, item_name, item_code, qty, paid_amount
     from jsonb_populate_recordset(null::public.outbound_raw, rows);
 
   get diagnostics n = row_count;
@@ -30,6 +31,14 @@ $$;
 
 revoke all on function public.replace_outbound(jsonb) from public, anon, authenticated;
 grant execute on function public.replace_outbound(jsonb) to service_role;
+
+-- 웹페이지 송장 조회용: 로그인한 사람만 읽기 (쓰기는 실행.bat 의 service_role 만)
+alter table public.outbound_raw enable row level security;
+drop policy if exists outbound_read on public.outbound_raw;
+create policy outbound_read on public.outbound_raw for select to authenticated using (true);
+revoke all on public.outbound_raw from anon;
+grant select on public.outbound_raw to authenticated;
+create index if not exists outbound_raw_tracking_no on public.outbound_raw (tracking_no);
 
 -- 3) 웹페이지(docs/index.html) 데이터 저장용: 클레임·입고·차량출고 등 모든 화면 데이터
 create table if not exists public.docs (

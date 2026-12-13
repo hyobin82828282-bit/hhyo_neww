@@ -81,5 +81,15 @@ eval(fs.readFileSync(path.join(__dirname, "../docs/supabase-db.js"), "utf8"));
   await mcp.callTool("Google Sheets", "update_spreadsheet", { spreadsheetId: "S", requests: [{ deleteSheet: { sheetId: 1 } }] });
   assert.deepEqual(calls.slice(3).map(c => c[1]), ["https://sheets.googleapis.com/v4/spreadsheets/S/values:batchClear", "https://sheets.googleapis.com/v4/spreadsheets/S:batchUpdate"]);
   await assert.rejects(mcp.callTool("Google Sheets", "get_spreadsheet", { spreadsheetId: "NOTFOUND" }), e => e.code === "tool_error" && /NOT_FOUND/.test(e.message));
+
+  // OMS 주문(outbound_raw) 송장 조회 → 통합내역 모양
+  rows.push({ tracking_no: "689012345678", line_no: 2, channel: "스마트스토어(도착보장)", receiver: "홍길동", out_date: "2026-12-01", item_name: "뚝심 200g", item_code: "A1", qty: 1, paid_amount: 3000 });
+  rows.push({ tracking_no: "689012345678", line_no: 1, channel: "스마트스토어(도착보장)", receiver: "홍길동", out_date: "2026-12-01", item_name: "뚝심 200g", item_code: "A1", qty: 2, paid_amount: 6000 });
+  rows.push({ tracking_no: "689012345678", line_no: 3, channel: "스마트스토어(도착보장)", receiver: "홍길동", out_date: "2026-12-01", item_name: "육포 35g", item_code: null, qty: null, paid_amount: null });
+  const ob = await claude.use("outbound");
+  const o = await ob.lookup("6890-1234-5678");
+  assert.deepEqual(o, { m: "도착보장", n: "홍길동", s: "2026-12-01", src: "oms", it: [["A1", "뚝심 200g", 3, 9000], ["", "육포 35g", 1, 0]] });
+  assert.equal(await ob.lookup("111"), null, "없는 송장 = null");
+  assert.equal(await ob.lookup(""), null);
   console.log("OK");
 })().catch(e => { console.error(e); process.exit(1); });

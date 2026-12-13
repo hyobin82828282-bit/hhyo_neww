@@ -237,8 +237,35 @@
     }
   };
 
+  // ---- OMS 자동 수집 주문(outbound_raw) 송장 조회: 통합내역과 같은 모양 {m,n,s,it:[[코드,상품,수량,금액]]} ----
+  var outbound = {
+    lookup: function (wb) {
+      wb = String(wb || "").replace(/\D/g, "");
+      if (!wb) return Promise.resolve(null);
+      return ready.then(function () {
+        return sb.from("outbound_raw").select("*").eq("tracking_no", wb).order("line_no");
+      }).then(function (r) {
+        var rows = chk(r) || [];
+        if (!rows.length) return null;
+        var o = { m: "", n: "", s: "", it: [], src: "oms" };
+        rows.forEach(function (x) {
+          if (!o.m && x.channel) o.m = String(x.channel).trim();
+          if (!o.n && x.receiver) o.n = String(x.receiver).trim();
+          if (!o.s && x.out_date) o.s = String(x.out_date).slice(0, 10);
+          var code = x.item_code || "", pr = String(x.item_name || "").trim(), q = Number(x.qty) || 1, am = Number(x.paid_amount) || 0;
+          if (!pr) return;
+          var ex = o.it.filter(function (a) { return a[0] === code && a[1] === pr; })[0];
+          if (ex) { ex[2] += q; ex[3] += am; } else o.it.push([code, pr, q, am]);
+        });
+        if (/도착보장/.test(o.m)) o.m = "도착보장";
+        return o;
+      });
+    }
+  };
+
   window.claude = {
     use: function (name) {
+      if (name === "outbound") return Promise.resolve(outbound);
       if (name === "mcp") return Promise.resolve(mcp);
       if (name === "downloads") return Promise.resolve(downloads);
       if (name === "db") return ready.then(function () { return db; });

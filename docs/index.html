@@ -958,7 +958,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       <h2 id="retFormTitle">고객반품 입력</h2>
       <form id="retForm" autocomplete="off">
       <div class="grid">
-        <label class="wide"><span class="req">원송장번호</span><span style="display:flex;gap:6px"><input name="wb" placeholder="송장번호 입력 후 Enter (통합내역에서 수취인명·품목을 찾아요)" style="flex:1"><button type="button" class="b" id="retLookup">조회</button></span><p class="wbstat" id="retStat"></p></label>
+        <label class="wide"><span class="req">원송장번호</span><span style="display:flex;gap:6px"><input name="wb" placeholder="송장번호 입력 후 Enter (통합내역·OMS 주문에서 수취인명·품목을 찾아요)" style="flex:1"><button type="button" class="b" id="retLookup">조회</button></span><p class="wbstat" id="retStat"></p></label>
         <label><span class="req">구분</span><select name="kind" required><option value="">선택</option><option value="고객사요청">고객사요청</option><option value="고객반품">고객반품</option><option value="사고">사고 (무료)</option></select></label>
         <label>수취인명<input name="cust" placeholder="자동입력 또는 직접 입력"></label>
         <label><span class="req">회수요청일</span><input type="date" name="d" required></label>
@@ -1730,18 +1730,27 @@ th{font-size:11px;font-weight:500;background:transparent}
     var k=ordBucket(wb); if(ORD_CACHE[k]) return Promise.resolve(ORD_CACHE[k]);
     return Promise.resolve(db.doc(k).get()).then(function(sn){ var e=(sn && sn.exists && sn.data() && sn.data().e)||{}; ORD_CACHE[k]=e; return e; });
   }
+  // 송장 조회: 올린 통합내역 먼저, 없으면 OMS 자동 수집(Supabase outbound_raw)에서 찾기
+  var OB=null;
+  function obLookup(wb){
+    if(!OB) OB=(window.claude && claude.use ? Promise.resolve(claude.use("outbound")) : Promise.resolve(null)).catch(function(){ return null; });
+    return OB.then(function(ob){ return ob && ob.lookup ? ob.lookup(wb) : null; }).catch(function(err){ console.error(err); return null; });
+  }
+  function lookupOrder(wb){
+    var bk=db ? getBucket(wb).catch(function(){ return {}; }) : Promise.resolve({});
+    return bk.then(function(e){ return e[wb] || obLookup(wb); }).then(function(o){ return o || null; });
+  }
   function pickedItems(){ return ordItems.filter(function(x){ return x.on; }); }
   function lookupWaybill(){
     var wb=F.waybill.value.replace(/\s|-/g,""), st=$("wbStat");
     if(!wb){ st.textContent=""; return; }
     if(!db){ st.className="wbstat no"; st.textContent="아직 연결 중이에요. 잠시 뒤 다시 눌러 주세요."; return; }
     st.className="wbstat"; st.textContent="조회하는 중…";
-    getBucket(wb).then(function(e){
-      var o=e[wb];
-      if(!o){ ordItems=[]; renderPlist(); st.className="wbstat no"; st.textContent="통합내역에 없는 송장이에요. 직접 입력해 주세요."+(Object.keys(e).length?"":" (통합내역을 아직 안 올렸다면 위 '통합내역 올리기'로 올려 주세요.)"); return; }
+    lookupOrder(wb).then(function(o){
+      if(!o){ ordItems=[]; renderPlist(); st.className="wbstat no"; st.textContent="통합내역·OMS 주문에 없는 송장이에요. 직접 입력해 주세요."; return; }
       if(o.m) F.mall.value=/스마트스토어\s*\(도착보장\)/.test(o.m)?"도착보장":o.m; if(o.n) F.name.value=o.n; if(o.s) F.ship.value=o.s;
       ordItems=(o.it||[]).map(function(x){ return {code:x[0]||"", product:x[1]||"", qty:x[2]||1, amount:x[3]||0, on:false}; });
-      st.className="wbstat ok"; st.textContent="조회 완료: "+[F.mall.value||o.m,o.n,o.s?md(o.s)+" 출고":""].filter(Boolean).join(" · ")+" · 상품 "+ordItems.length+"개";
+      st.className="wbstat ok"; st.textContent=(o.src==="oms"?"OMS 주문에서 ":"")+"조회 완료: "+[F.mall.value||o.m,o.n,o.s?md(o.s)+(o.src==="oms"?" 주문":" 출고"):""].filter(Boolean).join(" · ")+" · 상품 "+ordItems.length+"개";
       if(ordItems.length===1){ ordItems[0].on=true; }
       renderPlist(); syncPicked(); autoFill(false); checkDup();
     }).catch(function(err){ console.error(err); st.className="wbstat no"; st.textContent="조회하지 못했어요. 잠시 뒤 다시 눌러 주세요."; });
@@ -4925,9 +4934,8 @@ th{font-size:11px;font-weight:500;background:transparent}
   function cpLookup(x){
     x.info=null; if(!x.wb){ x.st="need"; return Promise.resolve(); }
     x.st="look";
-    var p=db?getBucket(x.wb).catch(function(){ return {}; }):Promise.resolve({});
-    return p.then(function(e){ var o=e[x.wb];
-      if(o){ x.info={n:o.n||"", m:o.m||"", s:o.s||"", it:(o.it||[]).map(function(a){ return a[1]; })}; x.st="ok"; return; }
+    return lookupOrder(x.wb).then(function(o){
+      if(o){ x.info={oms:o.src==="oms", n:o.n||"", m:o.m||"", s:o.s||"", it:(o.it||[]).map(function(a){ return a[1]; })}; x.st="ok"; return; }
       var c=cpClaimName(x.wb); if(c && c.name){ x.info={n:c.name, m:c.mall||"", s:c.ship||"", it:c.product?[c.product]:[]}; x.st="ok"; return; }
       x.st="noord"; });
   }
@@ -4947,7 +4955,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       var tag=x.st==="read"?pill("읽는 중…","w"):x.st==="look"?pill("조회 중…","w"):x.st==="ok"?pill(x.manual?"직접 입력":"인식됨"):x.st==="noord"?pill("통합내역 없음","r"):x.st==="err"?pill("읽기 실패 · 직접 입력","w"):pill("확인 필요","w");
       line.appendChild(inp); line.appendChild(tag);
       var info=document.createElement("div"); info.style.cssText="font-size:12px";
-      if(x.info){ var it=x.info.it||[]; info.textContent=[x.info.n, x.info.m, x.info.s?md(x.info.s)+" 출고":"", it.length?it[0]+(it.length>1?" 외 "+(it.length-1):""):""].filter(Boolean).join(" · "); }
+      if(x.info){ var it=x.info.it||[]; info.textContent=[x.info.n, x.info.m, x.info.s?md(x.info.s)+(x.info.oms?" 주문":" 출고"):"", it.length?it[0]+(it.length>1?" 외 "+(it.length-1):""):""].filter(Boolean).join(" · "); }
       else { info.style.color="var(--muted)"; info.textContent=x.st==="noord"?"통합내역에 없는 송장이에요. 번호를 확인하거나 통합내역을 올려 주세요.":x.st==="read"||x.st==="look"?"":"송장번호를 입력하면 수취인명이 나와요"; }
       mid.appendChild(fn); mid.appendChild(line); mid.appendChild(info);
       var out=document.createElement("div"); out.style.cssText="font-size:12px;font-family:ui-monospace,Menlo,monospace;color:var(--muted);text-align:right;max-width:40%;word-break:break-all"; out.textContent=x.out?"→ "+x.out:"";
@@ -5207,12 +5215,12 @@ th{font-size:11px;font-weight:500;background:transparent}
     if(!db){ st.className="wbstat no"; st.textContent="아직 연결 중이에요."; return; }
     var dup=retRows.filter(function(r){ return r.id!==retEditing && r.data.wb===wb; }).length;
     st.className="wbstat"; st.textContent="조회하는 중…";
-    getBucket(wb).then(function(e){ var o=e[wb];
-      if(!o){ retItems=[]; retFillNames(); st.className="wbstat no"; st.textContent="통합내역에 없는 송장이에요. 직접 입력해 주세요."+(dup?" 이미 "+dup+"줄 등록된 송장이에요.":""); return; }
+    lookupOrder(wb).then(function(o){
+      if(!o){ retItems=[]; retFillNames(); st.className="wbstat no"; st.textContent="통합내역·OMS 주문에 없는 송장이에요. 직접 입력해 주세요."+(dup?" 이미 "+dup+"줄 등록된 송장이에요.":""); return; }
       if(o.n && !RF.cust.value.trim()) RF.cust.value=o.n;
       retItems=(o.it||[]).map(function(x){ return {code:x[0]||"", product:x[1]||"", qty:x[2]||1}; }); retFillNames();
       if(retItems.length===1 && !RF.name.value.trim()){ RF.name.value=retItems[0].product; RF.qty.value=retItems[0].qty; retNameChg(); }
-      st.className="wbstat ok"; st.textContent="조회 완료: "+[o.m,o.n,o.s?md(o.s)+" 출고":""].filter(Boolean).join(" · ")+(retItems.length>1?" · 상품 "+retItems.length+"개 (품명 칸에서 고르세요)":"")+(dup?" · 이미 "+dup+"줄 등록됨":"");
+      st.className="wbstat ok"; st.textContent=(o.src==="oms"?"OMS 주문에서 ":"")+"조회 완료: "+[o.m,o.n,o.s?md(o.s)+(o.src==="oms"?" 주문":" 출고"):""].filter(Boolean).join(" · ")+(retItems.length>1?" · 상품 "+retItems.length+"개 (품명 칸에서 고르세요)":"")+(dup?" · 이미 "+dup+"줄 등록됨":"");
     }).catch(function(err){ console.error(err); st.className="wbstat no"; st.textContent="조회하지 못했어요."; });
   }
   $("retLookup").onclick=retLookup;
