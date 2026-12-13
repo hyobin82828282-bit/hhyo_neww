@@ -30,3 +30,29 @@ $$;
 
 revoke all on function public.replace_outbound(jsonb) from public, anon, authenticated;
 grant execute on function public.replace_outbound(jsonb) to service_role;
+
+-- 3) 웹페이지(docs/index.html) 데이터 저장용: 클레임·입고·차량출고 등 모든 화면 데이터
+create table if not exists public.docs (
+  col text not null,          -- 예: claims, inbound, uploads/abc/parts
+  id  text not null,
+  data jsonb not null default '{}',
+  updated_at timestamptz not null default now(),
+  primary key (col, id)
+);
+alter table public.docs enable row level security;
+-- 로그인한 사람만 읽고 쓰기 (anon 키만으로는 아무것도 못 봄)
+drop policy if exists docs_auth on public.docs;
+create policy docs_auth on public.docs for all to authenticated using (true) with check (true);
+grant select, insert, update, delete on public.docs to authenticated;
+
+create or replace function public.doc_update(p_col text, p_id text, p_patch jsonb)
+returns void language sql security invoker as $$
+  update public.docs set data = data || p_patch, updated_at = now()
+   where col = p_col and id = p_id;
+$$;
+grant execute on function public.doc_update(text, text, jsonb) to authenticated;
+
+-- 실시간 공유 (다른 PC에서 바꾸면 바로 반영)
+do $$ begin
+  alter publication supabase_realtime add table public.docs;
+exception when duplicate_object then null; end $$;
