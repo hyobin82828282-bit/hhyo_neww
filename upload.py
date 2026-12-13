@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 import pandas as pd
 from supabase import create_client
 
@@ -26,6 +27,7 @@ def upload(file_path):
     if missing:
         sys.exit(f"엑셀에 없는 열: {missing}\n실제 열: {list(df.columns)}")
 
+    codes = df["상품코드"] if "상품코드" in df.columns else pd.Series("", index=df.index)
     df = df[list(COLS)].rename(columns=COLS)
 
     # 번호가 숫자로 망가지는 것 방지 (689012345678.0 → 689012345678)
@@ -42,18 +44,36 @@ def upload(file_path):
     df["paid_amount"] = pd.to_numeric(
         df["paid_amount"].astype(str).str.replace(",", "").str.strip(), errors="coerce")
 
-    # 합포장: 운송장별 1, 2, 3... 줄번호
+    # 합포장 줄번호: 엑셀 행 순서가 바뀌어도 같은 번호가 나오게 정렬 후 1, 2, 3...
+    df["_code"] = codes.loc[df.index].astype(str)
+    df = df.sort_values(["tracking_no", "order_id", "_code", "item_name", "qty"],
+                        kind="stable", na_position="last")
     df["line_no"] = df.groupby("tracking_no").cumcount() + 1
+    df = df.drop(columns="_code")
 
     records = df.astype(object).where(df.notna(), None).to_dict(orient="records")
     if not records:
         print("올릴 데이터가 없습니다 (송장번호가 있는 행 0건).")
         return
 
-    for i in range(0, len(records), 1000):
-        batch = records[i:i + 1000]
-        supabase.table("outbound_raw").upsert(batch, on_conflict="tracking_no,line_no").execute()
-        print(f"{min(i + 1000, len(records))} / {len(records)}건 완료")
+    # 송장 단위 '지우고 다시 넣기'를 Supabase 함수(replace_outbound) 하나로 처리
+    #  → 묶음마다 전부 성공 or 전부 취소. 끊겨도 기존 데이터 그대로, 다시 실행하면 이어짐
+    trackings = list(dict.fromkeys(r["tracking_no"] for r in records))
+    done = 0
+    for i in range(0, len(trackings), 200):
+        chunk = set(trackings[i:i + 200])
+        batch = [r for r in records if r["tracking_no"] in chunk]
+        for attempt in range(1, 4):  # 네트워크 끊김 대비 3번까지 재시도
+            try:
+                supabase.rpc("replace_outbound", {"rows": batch}).execute()
+                break
+            except Exception as e:
+                if attempt == 3:
+                    raise RuntimeError(f"{done}건까지 반영, 나머지 실패 (다시 실행하면 됨): {e}")
+                print(f"  재시도 {attempt}/2: {e}")
+                time.sleep(3 * attempt)
+        done += len(batch)
+        print(f"{done} / {len(records)}건 완료")
 
 
 # oms_sync.py 와 같은 폴더에 두면, 그 폴더의 downloads 를 그대로 씀
