@@ -1,4 +1,4 @@
-# OMS 자동 수집 (oms_sync.py)
+﻿# OMS 자동 수집 (oms_sync.py)
 
 OMS 통합관리 주문 엑셀과 로케이션재고 엑셀을 받아 `osan_logistics.db`(SQLite)에 누적합니다.
 
@@ -65,7 +65,7 @@ python oms_sync.py
    - service 키는 절대 넣지 마세요 (`upload.py` 전용)
 
 **페이지를 고친 뒤**
-Claude에서 고친 페이지를 HTML로 다운로드 → `웹페이지_올리기.bat` 더블클릭.
+Claude 채팅에서 **"페이지 업데이트해줘"** (osan-page-update 스킬) 또는 HTML 다운로드 후 `웹페이지_올리기.bat` 더블클릭.
 다운로드 폴더의 가장 최근 `오산센터 물류 관리*.html` 을 넣고 GitHub 에 올립니다. 1~2분 뒤 반영.
 
 점검: `node tests/supabase-db.check.js` → `OK`

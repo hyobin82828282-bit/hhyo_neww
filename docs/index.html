@@ -4572,6 +4572,29 @@ th{font-size:11px;font-weight:500;background:transparent}
     Promise.resolve(navigator.clipboard&&navigator.clipboard.writeText(t)).then(function(){ $("retFoot").textContent="표를 복사했어요."; }).catch(function(){ $("retFoot").textContent="복사하지 못했어요."; }); };
   $("retMon").value=thisMonth(); retReset(); retRender();
   document.querySelectorAll('[data-open="ret"]').forEach(function(b){ b.addEventListener("click", function(){ retFillNames(); retRender(); }); });
+  /* ===== OMS 엑셀 자동 반영 (C:\oms → oms/*.xlsx, 하루 2번 갱신) ===== */
+  var OMS_DONE=false;
+  function omsAuto(mk){
+    if(OMS_DONE || !db || !window.fetch || typeof DataTransfer==="undefined") return; OMS_DONE=true; mk=mk||{};
+    fetch("oms/meta.json",{cache:"no-store"}).then(function(r){ return r.ok?r.json():null; }).then(function(m){
+      if(!m) return;
+      var hint=function(){ try{ if(m.at && $("itMsg") && !/저장 중|읽는 중/.test($("itMsg").textContent)) $("itMsg").textContent="🔄 OMS 엑셀 자동 반영 · "+m.at+" 기준"; }catch(e){} };
+      var jobs=[["orders","ordT","ordFile"],["stock","stockT","itFile"]].filter(function(j){ return m[j[0]] && (Number(m[j[0]].t)||0)>(Number(mk[j[1]])||0) && $(j[2]); });
+      if(!jobs.length){ hint(); return; }
+      var nm={}; Object.keys(mk).forEach(function(k){ nm[k]=mk[k]; }); jobs.forEach(function(j){ nm[j[1]]=Number(m[j[0]].t)||0; }); nm.at=m.at||""; nm.by=Date.now();
+      return Promise.resolve(db.doc("settings/omsSync").set(nm)).then(function(){
+        var i=0; (function next(){
+          if(i>=jobs.length){ setTimeout(hint, 8000); return; }
+          var j=jobs[i++], info=m[j[0]];
+          fetch(info.path,{cache:"no-store"}).then(function(r){ if(!r.ok) throw new Error("oms file "+r.status); return r.text(); }).then(function(t){
+            var bin=atob(String(t).replace(/\s+/g,"")), u=new Uint8Array(bin.length); for(var q=0;q<bin.length;q++) u[q]=bin.charCodeAt(q);
+            var f=new File([u], info.name||(j[0]+".xlsx"), {type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}), dt=new DataTransfer(); dt.items.add(f);
+            var inp=$(j[2]); inp.files=dt.files; inp.dispatchEvent(new Event("change"));
+          }).catch(function(e){ console.error(e); }).then(function(){ setTimeout(next, 6000); });
+        })();
+      });
+    }).catch(function(e){ console.error(e); });
+  }
   if(window.claude && claude.use){
     claude.use("downloads").then(function(x){ dl=x; $("csvList").hidden=!x; $("csvMagang").hidden=!x; $("stockXlsx").hidden=!x; $("cRateTpl").hidden=!x; $("pdXlsx").hidden=!x; $("nrXlsx").hidden=!x; $("carDoc").hidden=!x; $("codXlsx").hidden=!x; try{ renderCar(); }catch(e){} }).catch(function(){});
     claude.use("db").then(function(d){
@@ -4606,6 +4629,7 @@ th{font-size:11px;font-weight:500;background:transparent}
         snap.docs.forEach(function(s){ if(s.id==="carPer"){ var m={}; ((s.data()||{}).list||[]).forEach(function(a){ if(a&&a[0]) m[a[0]]=Number(a[1])||0; }); CAR_PER=m; try{ pdNamesFill(); }catch(e){} } });
         snap.docs.forEach(function(s){ if(s.id==="b2bRates"){ var d=s.data()||{}; Object.keys(rates).forEach(function(k){ rates[k]=n0(d[k]); }); } });
         $("rateSave").disabled=false; fillRates(); calcCar(); renderCar();
+        if(!OMS_DONE){ var om=null; snap.docs.forEach(function(s){ if(s.id==="omsSync") om=s.data()||{}; }); setTimeout(function(){ omsAuto(om); }, 4000); }
       }, function(err){ console.error(err); });
     }).catch(function(){ clearTimeout(timer); setSync("저장소에 연결하지 못했어요","","bad"); });
   } else { clearTimeout(timer); setSync("저장소를 쓸 수 없어요","Claude에서 열어 주세요","bad"); }
