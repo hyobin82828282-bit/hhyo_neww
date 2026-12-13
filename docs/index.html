@@ -4935,7 +4935,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     x.info=null; if(!x.wb){ x.st="need"; return Promise.resolve(); }
     x.st="look";
     return lookupOrder(x.wb).then(function(o){
-      if(o){ x.info={n:o.n||"", m:o.m||"", s:o.s||"", it:(o.it||[]).map(function(a){ return a[1]; })}; x.st="ok"; return; }
+      if(o){ x.info={oms:o.src==="oms", n:o.n||"", m:o.m||"", s:o.s||"", it:(o.it||[]).map(function(a){ return a[1]; })}; x.st="ok"; return; }
       var c=cpClaimName(x.wb); if(c && c.name){ x.info={n:c.name, m:c.mall||"", s:c.ship||"", it:c.product?[c.product]:[]}; x.st="ok"; return; }
       x.st="noord"; });
   }
@@ -4955,7 +4955,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       var tag=x.st==="read"?pill("읽는 중…","w"):x.st==="look"?pill("조회 중…","w"):x.st==="ok"?pill(x.manual?"직접 입력":"인식됨"):x.st==="noord"?pill("통합내역 없음","r"):x.st==="err"?pill("읽기 실패 · 직접 입력","w"):pill("확인 필요","w");
       line.appendChild(inp); line.appendChild(tag);
       var info=document.createElement("div"); info.style.cssText="font-size:12px";
-      if(x.info){ var it=x.info.it||[]; info.textContent=[x.info.n, x.info.m, x.info.s?md(x.info.s)+" 출고":"", it.length?it[0]+(it.length>1?" 외 "+(it.length-1):""):""].filter(Boolean).join(" · "); }
+      if(x.info){ var it=x.info.it||[]; info.textContent=[x.info.n, x.info.m, x.info.s?md(x.info.s)+(x.info.oms?" 주문":" 출고"):"", it.length?it[0]+(it.length>1?" 외 "+(it.length-1):""):""].filter(Boolean).join(" · "); }
       else { info.style.color="var(--muted)"; info.textContent=x.st==="noord"?"통합내역에 없는 송장이에요. 번호를 확인하거나 통합내역을 올려 주세요.":x.st==="read"||x.st==="look"?"":"송장번호를 입력하면 수취인명이 나와요"; }
       mid.appendChild(fn); mid.appendChild(line); mid.appendChild(info);
       var out=document.createElement("div"); out.style.cssText="font-size:12px;font-family:ui-monospace,Menlo,monospace;color:var(--muted);text-align:right;max-width:40%;word-break:break-all"; out.textContent=x.out?"→ "+x.out:"";
