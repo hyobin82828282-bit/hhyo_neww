@@ -4,3 +4,4 @@ downloads/
 __pycache__/
 debug_screen.png
 oms_login.bat
+supabase_login.bat
