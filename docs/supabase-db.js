@@ -120,7 +120,7 @@
 
   // ---- 구글 시트·드라이브 (Claude 커넥터 대신 Google API 직접) ----
   // 페이지는 mcp.callTool("Google Sheets"|"Google Drive", 도구, 입력) 으로 부름 → 같은 모양으로 응답
-  var GOOGLE_CLIENT_ID = ""; // Google Cloud > 사용자 인증 정보 > OAuth 클라이언트 ID (비우면 처음 한 번 물어봄)
+  var GOOGLE_CLIENT_ID = "586430270220-3ruakj2kjlsh6hmsqufli3b9ntfvmj7v.apps.googleusercontent.com"; // Google Cloud > 사용자 인증 정보 > OAuth 클라이언트 ID
   var GLS = "ob_google_client_v1";
   var gTok = null, gExp = 0, gClient = null, gWait = null, gBtn = null;
   function gClientId() {

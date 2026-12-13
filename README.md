@@ -72,7 +72,7 @@ python oms_sync.py
 2. API 및 서비스 > 라이브러리 → **Google Sheets API**, **Google Drive API** 사용 설정
 3. OAuth 동의 화면 → 외부 → 앱 이름 입력 → **테스트 사용자**에 쓸 구글 계정 추가 (게시 안 해도 됨)
 4. 사용자 인증 정보 > 만들기 > OAuth 클라이언트 ID → 웹 애플리케이션 → 승인된 JavaScript 원본 `https://hyobin82828282-bit.github.io`
-5. 홈페이지 오른쪽 아래 **🔗 구글 시트 연결** 클릭 → 4번의 클라이언트 ID 입력(PC마다 처음 한 번) → 구글 로그인·허용
+5. 클라이언트 ID는 `docs/supabase-db.js` 의 `GOOGLE_CLIENT_ID` 에 넣어 둠 → 홈페이지 오른쪽 아래 **🔗 구글 시트 연결** 클릭 → 구글 로그인·허용
    - 로그인은 약 1시간 유지. 끊기면 버튼이 다시 나오니 누르면 됨
 
 **페이지를 고친 뒤**
