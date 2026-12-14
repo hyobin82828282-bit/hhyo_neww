@@ -375,7 +375,6 @@ th{font-size:11px;font-weight:500;background:transparent}
         <button class="tile" data-open="st-near"><i class="ti">⏰</i><b>임박재고</b><span id="hNear">7일 이내·기한 지남</span></button>
       </div>
     </div>
-    <div class="card"><h2>⏰ 임박재고</h2><div id="hNearInfo" style="color:var(--muted);font-size:12px;margin:-6px 0 8px"></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:var(--muted)"><th style="padding:4px 6px">D-day</th><th style="padding:4px 6px">소비기한</th><th style="padding:4px 6px">상품명</th><th style="padding:4px 6px">로케이션</th><th style="padding:4px 6px;text-align:right">가용</th></tr></thead><tbody id="hNearBody"></tbody></table></div></div>
     <div class="card"><h2>카카오톡</h2><div id="recent"><div class="empty">아직 없어요</div></div></div>
   </section>
 
@@ -3661,19 +3660,12 @@ th{font-size:11px;font-weight:500;background:transparent}
     out.sort(function(a,b){ return a.d-b.d || String(a.x.c).localeCompare(String(b.x.c)); });
     return {list:out, N:N};
   }
-  // 홈 화면 임박재고 (임박재고 화면 필터와 상관없이 7일 이내 + 기한 지남)
+  // 홈 바로 가기 '임박재고' 건수 (임박재고 화면 필터와 상관없이 7일 이내 + 기한 지남)
   function renderHomeNear(){
-    var tb=$("hNearBody"); if(!tb) return; tb.textContent="";
-    var src=typeof nearSrc==="function"?nearSrc():{meta:IT.meta, rows:IT.rows}, m=src.meta, list=[];
-    src.rows.forEach(function(x){ if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return; var d=itDday(x.e); if(d==null || d>7) return; list.push({d:d, x:x}); });
-    list.sort(function(a,b){ return a.d-b.d || String(a.x.c).localeCompare(String(b.x.c)); });
-    $("hNear").textContent=itFmt(list.length)+"건 · 7일 이내·기한 지남";
-    $("hNearInfo").textContent=m?(m.name||"")+" · "+(m.at||"")+" 기준"+(list.length>10?" · 가까운 10건만 표시":""):"";
-    if(!list.length){ var tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=5; td.style.cssText="text-align:center;color:var(--muted);padding:16px"; td.textContent=src.rows.length?"임박한 재고가 없어요 🎉":"재고현황을 올리면 임박 재고가 보여요."; tr.appendChild(td); tb.appendChild(tr); return; }
-    list.slice(0,10).forEach(function(it){ var x=it.x, tr=document.createElement("tr"); tr.style.borderTop="1px solid var(--line)";
-      var td=document.createElement("td"); td.style.padding="5px 6px"; td.appendChild(itDcell(it.d,7)); tr.appendChild(td);
-      [x.e, x.n||x.c||"", x.l||"-", itFmt(x.a)].forEach(function(v,i){ var c=document.createElement("td"); c.style.padding="5px 6px"; c.textContent=v; if(i===3) c.style.textAlign="right"; tr.appendChild(c); });
-      tb.appendChild(tr); });
+    var el=$("hNear"); if(!el) return;
+    var src=typeof nearSrc==="function"?nearSrc():{meta:IT.meta, rows:IT.rows}, n=0;
+    src.rows.forEach(function(x){ if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return; var d=itDday(x.e); if(d!=null && d<=7) n++; });
+    el.textContent=itFmt(n)+"건 · 7일 이내·기한 지남";
   }
   // ---- 브라우저 알림: 새 재고(자동 수집·직접 업로드)에 임박재고가 있으면 하루 한 번 PC 팝업 ----
   function nearNotiCount(src, N){ var n=0, q=0;
