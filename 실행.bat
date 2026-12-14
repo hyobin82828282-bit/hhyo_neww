@@ -27,11 +27,21 @@ if not exist "supabase_login.bat" (
 )
 call "supabase_login.bat"
 
+where python >nul 2>nul && (set "PY=python") || (set "PY=py")
+
+rem 재고 전용 모드: "실행.bat 재고" (작업 스케줄러 17:20 자동 실행용)
+rem  → 로케이션재고만 받아 Supabase에 올림. 화주사 질문·마지막 멈춤 없음. 화주사는 "실행.bat 재고 빙그레"처럼 지정 (기본 목우촌)
+if /i "%~1"=="재고" (
+    set "PYTHONIOENCODING=utf-8"
+    echo ===== %date% %time% >> "재고_자동실행.log"
+    %PY% oms_sync.py --stock-only %~2 >> "재고_자동실행.log" 2>&1
+    exit /b
+)
+
 rem 화주사 (그냥 Enter = 목우촌)
 set "SHIPPER="
 set /p "SHIPPER=화주사 이름 (그냥 Enter = 목우촌): "
 
-where python >nul 2>nul && (set "PY=python") || (set "PY=py")
 %PY% oms_sync.py %SHIPPER%
 
 echo.
