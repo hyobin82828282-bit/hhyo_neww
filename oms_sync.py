@@ -411,19 +411,37 @@ def save_location_stock(file_path):
     note = f" (오늘 먼저 받은 {removed}행 교체)" if removed else ""
     total = pd.to_numeric(df.get("재고수량", pd.Series(dtype=str)), errors="coerce").sum()
     print(f"로케이션재고 DB: {today} {len(df)}행 / 재고수량 합계 {int(total):,} 저장{note}")
+    return df.drop(columns=["스냅샷일자", "수집화주사"]), today
+
+
+def supabase_ready():
+    if os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SERVICE_KEY"):
+        return True
+    print("Supabase 업로드 건너뜀 (SUPABASE_URL / SUPABASE_SERVICE_KEY 미설정)")
+    return False
 
 
 def upload_to_supabase(file_path):
     """방금 받은 통합관리 엑셀을 Supabase(outbound_raw)에도 올림 (upload.py 사용)"""
-    if not (os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SERVICE_KEY")):
-        print("Supabase 업로드 건너뜀 (SUPABASE_URL / SUPABASE_SERVICE_KEY 미설정)")
+    if not supabase_ready():
         return
     try:
         from upload import upload
         print(f"Supabase 업로드: {file_path}")
-        upload(file_path)
+        upload(file_path, SHIPPER)
     except (Exception, SystemExit) as e:  # 업로드 실패해도 나머지 수집은 계속
         print(f"Supabase 업로드 실패: {e}")
+
+
+def upload_stock_to_supabase(df, snap_date):
+    """로케이션재고를 Supabase(stock_snapshot)에도 올림. 같은 날 다시 하면 그날 것만 교체"""
+    if not supabase_ready():
+        return
+    try:
+        from upload import upload_stock
+        upload_stock(df, snap_date, SHIPPER)
+    except (Exception, SystemExit) as e:
+        print(f"Supabase 재고 업로드 실패: {e}")
 
 
 def main():
@@ -435,7 +453,8 @@ def main():
         order_file = download_orders(page)
         save_to_sqlite(order_file)  # 받자마자 저장 (뒤 단계 실패해도 남음)
         upload_to_supabase(order_file)
-        save_location_stock(download_location_stock(page))
+        stock_df, snap_date = save_location_stock(download_location_stock(page))
+        upload_stock_to_supabase(stock_df, snap_date)
 
 
 if __name__ == "__main__":

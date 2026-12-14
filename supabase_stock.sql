@@ -50,10 +50,11 @@ create table if not exists public.stock_snapshot (
   location    text,
   lot_no      text,
   expire_date date,
-  qty         integer not null default 0,
+  qty         integer not null default 0,   -- 재고수량 (전체)
   extra       jsonb not null default '{}',   -- 엑셀의 나머지 열 (열이 바뀌어도 안 깨짐)
   loaded_at   timestamptz not null default now()
 );
+alter table public.stock_snapshot add column if not exists avail_qty integer not null default 0;  -- 가용수량 (출고 가능)
 create index if not exists stock_snapshot_day  on public.stock_snapshot (snap_date, shipper);
 create index if not exists stock_snapshot_item on public.stock_snapshot (shipper, item_code);
 
@@ -64,9 +65,9 @@ declare n integer;
 begin
   delete from public.stock_snapshot where snap_date = p_date and shipper = p_shipper;
   insert into public.stock_snapshot
-         (snap_date, shipper, item_code, item_name, location, lot_no, expire_date, qty, extra)
+         (snap_date, shipper, item_code, item_name, location, lot_no, expire_date, qty, avail_qty, extra)
   select p_date, p_shipper, r.item_code, r.item_name, r.location, r.lot_no, r.expire_date,
-         coalesce(r.qty, 0), coalesce(r.extra, '{}')
+         coalesce(r.qty, 0), coalesce(r.avail_qty, 0), coalesce(r.extra, '{}')
     from jsonb_populate_recordset(null::public.stock_snapshot, rows) r
    where coalesce(r.item_code, '') <> '';
   get diagnostics n = row_count;
@@ -91,7 +92,8 @@ grant select, insert, update, delete on public.items, public.stock_snapshot to s
 create or replace view public.v_stock_latest with (security_invoker = true) as
 select s.shipper, s.snap_date, s.item_code,
        coalesce(i.item_name, max(s.item_name)) as item_name,
-       sum(s.qty) as qty, min(s.expire_date) as nearest_expire
+       sum(s.qty) as qty, min(s.expire_date) as nearest_expire,
+       sum(s.avail_qty) as avail_qty
   from public.stock_snapshot s
   left join public.items i on i.shipper = s.shipper and i.item_code = s.item_code
  where s.snap_date = (select max(snap_date) from public.stock_snapshot x where x.shipper = s.shipper)
@@ -105,3 +107,4 @@ select out_date, shipper, item_code, item_name,
  group by out_date, shipper, item_code, item_name;
 
 grant select on public.v_stock_latest, public.v_outbound_daily to authenticated, service_role;
+
