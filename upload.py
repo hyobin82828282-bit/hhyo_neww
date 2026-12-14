@@ -88,6 +88,7 @@ STOCK_COLS = {
     "lot_no":      ["LOT", "LOT번호", "로트", "로트번호"],
     "expire_date": ["유통기한", "소비기한", "유효기한", "유통기한일자"],
     "qty":         ["재고수량", "현재고", "수량"],
+    "avail_qty":   ["가용수량"],
 }
 
 
@@ -101,7 +102,7 @@ def stock_records(df):
     found = {k: next((c for c in cands if c in df.columns), None) for k, cands in STOCK_COLS.items()}
     if not found["item_code"]:
         raise RuntimeError(f"로케이션재고에 '상품코드' 열이 없음. 실제 열: {list(df.columns)}")
-    lost = [k for k in ("location", "qty") if not found[k]]
+    lost = [k for k in ("location", "qty", "avail_qty") if not found[k]]
     if lost:
         print(f"  주의: {lost} 열을 못 찾음 (extra 에만 저장). 실제 열: {list(df.columns)}")
     used = {c for c in found.values() if c}
@@ -111,8 +112,9 @@ def stock_records(df):
         if not rec["item_code"]:
             continue
         rec["item_code"] = rec["item_code"].removesuffix(".0")
-        q = pd.to_numeric(str(rec["qty"] or "").replace(",", ""), errors="coerce")
-        rec["qty"] = 0 if pd.isna(q) else int(q)
+        for k in ("qty", "avail_qty"):
+            q = pd.to_numeric(str(rec[k] or "").replace(",", ""), errors="coerce")
+            rec[k] = 0 if pd.isna(q) else int(q)
         d = pd.to_datetime(rec["expire_date"], errors="coerce")
         rec["expire_date"] = None if pd.isna(d) else d.strftime("%Y-%m-%d")
         rec["extra"] = {c: v for c in df.columns if c not in used and (v := _clean(r[c])) is not None}
@@ -133,7 +135,7 @@ def upload_stock(df, snap_date, shipper="목우촌"):
                 raise RuntimeError(f"재고 업로드 실패 (기존 데이터 그대로, 다시 실행하면 됨): {e}")
             print(f"  재시도 {attempt}/2: {e}")
             time.sleep(3 * attempt)
-    print(f"Supabase 재고: {snap_date} {shipper} {n}행 저장 / 재고수량 합계 {sum(r['qty'] for r in rows):,}")
+    print(f"Supabase 재고: {snap_date} {shipper} {n}행 저장 / 재고수량 {sum(r['qty'] for r in rows):,} / 가용수량 {sum(r['avail_qty'] for r in rows):,}")
 
 
 # oms_sync.py 와 같은 폴더에 두면, 그 폴더의 downloads 를 그대로 씀
