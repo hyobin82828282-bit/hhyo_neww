@@ -263,9 +263,32 @@
     }
   };
 
+  // ---- OMS 자동 수집 로케이션재고(stock_snapshot): 가장 최근 날짜 하루치 ----
+  var stock = {
+    latest: function () {
+      return ready.then(function () {
+        return sb.from("stock_snapshot").select("snap_date").order("snap_date", { ascending: false }).limit(1).maybeSingle();
+      }).then(function (r) {
+        var top = chk(r);
+        if (!top) return null;
+        var out = [];
+        return (function page(from) {
+          return sb.from("stock_snapshot").select("*").eq("snap_date", top.snap_date).order("id").range(from, from + 999).then(function (r) {
+            var rows = chk(r) || []; out = out.concat(rows);
+            return rows.length === 1000 ? page(from + 1000) : out;
+          });
+        })(0).then(function (rows) {
+          var at = rows.reduce(function (m, x) { return x.loaded_at > m ? x.loaded_at : m; }, "");
+          return { date: top.snap_date, loadedAt: at, rows: rows };
+        });
+      });
+    }
+  };
+
   window.claude = {
     use: function (name) {
       if (name === "outbound") return Promise.resolve(outbound);
+      if (name === "stock") return Promise.resolve(stock);
       if (name === "mcp") return Promise.resolve(mcp);
       if (name === "downloads") return Promise.resolve(downloads);
       if (name === "db") return ready.then(function () { return db; });
