@@ -1157,7 +1157,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       SOON[k].slice(1).forEach(function(x){ var li=document.createElement("li"); li.textContent=x; ul.appendChild(li); });
       $("s-soon").hidden=false;
     } else { $("s-"+k).hidden=false; }
-    if((k==="st-near"||k==="st-item") && typeof itLoadAuto==="function") itLoadAuto(false);
+    if(k==="st-near" && typeof itLoadAuto==="function") itLoadAuto(false);
     document.querySelectorAll(".mi").forEach(function(m){ m.classList.toggle("on", m.dataset.open===k); }); if(typeof syncGroups==="function") syncGroups();
     $("side").classList.remove("open");
     renderTabs(); window.scrollTo(0,0);
@@ -3556,9 +3556,14 @@ th{font-size:11px;font-weight:500;background:transparent}
     return s; }
 
   function renderIt(){ renderNear(); if(typeof renderProd==="function") renderProd(); }
-  // 재고 출처 2가지: 직접 올린 엑셀(IT.manual) · 실행.bat 자동 수집(IT.auto, Supabase stock_snapshot). 더 최근 것을 보여 줌
+  // 재고 출처 2가지: 직접 올린 엑셀(IT.manual → IT.meta/IT.rows, 품목현황 등) · 실행.bat 자동 수집(IT.auto, Supabase stock_snapshot)
+  // 자동 수집은 임박재고 화면에만 씀 (nearSrc: 둘 중 더 최근 것)
+  function nearSrc(){
+    var m=IT.manual, a=IT.auto;
+    return (m&&a)?((a.meta.up||0)>=(m.meta.up||0)?a:m):(a||m||{meta:null, rows:[]});
+  }
   function itChoose(){
-    var m=IT.manual, a=IT.auto, pick=(m&&a)?((a.meta.up||0)>=(m.meta.up||0)?a:m):(a||m);
+    var pick=IT.manual;
     if(!pick){ IT.meta=null; IT.rows=[]; renderIt(); if(STOCK_INV && STOCK_INV.up){ STOCK_INV=null; try{ localStorage.removeItem("ob_stock_inv_v1"); }catch(e){} try{ renderStock(); }catch(e){} } return; }
     var meta=pick.meta, rows=pick.rows;
     IT.meta=meta; IT.rows=rows; renderIt();
@@ -3584,11 +3589,11 @@ th{font-size:11px;font-weight:500;background:transparent}
     if(!window.claude || !claude.use) return;
     if(!force && Date.now()-IT_AUTO_AT<60000) return; IT_AUTO_AT=Date.now();
     Promise.resolve(claude.use("stock")).then(function(sv){ return sv && sv.latest ? sv.latest() : null; }).then(function(r){
-      if(!r || !r.rows.length){ IT.auto=null; itChoose(); return; }
+      if(!r || !r.rows.length){ IT.auto=null; renderNear(); return; }
       var t=new Date(r.loadedAt), up=isNaN(t)?0:t.getTime();
       var at=isNaN(t)?r.date:t.toLocaleString("ko-KR",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
       IT.auto={meta:{name:"OMS 자동 수집 ("+r.date+")", at:at, n:r.rows.length, up:up, auto:true}, rows:r.rows.map(itFromSnapshot)};
-      itChoose();
+      renderNear();
     }).catch(function(err){ console.error(err); });
   }
   function itSave(name, out){
@@ -3637,7 +3642,8 @@ th{font-size:11px;font-weight:500;background:transparent}
   ["nrQ","nrTemp","nrDays","nrView"].forEach(function(id){ $(id).addEventListener("input", renderIt); $(id).addEventListener("change", renderIt); });
   function nearList(){
     var q=$("nrQ").value.trim().toLowerCase(), tp=$("nrTemp").value, v=$("nrView").value, N=Math.max(1,Number($("nrDays").value)||7), out=[];
-    IT.rows.forEach(function(x){
+    var src=IT.meta&&IT.meta.at==="저장 중"?IT:nearSrc();
+    src.rows.forEach(function(x){
       if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return;
       var d=itDday(x.e); if(d==null || d>N) return;
       if(v==="near" && d<0) return; if(v==="over" && d>=0) return;
@@ -3651,8 +3657,8 @@ th{font-size:11px;font-weight:500;background:transparent}
     var r=nearList(), N=r.N, tb=$("nrBody"); tb.textContent="";
     var o=0, w7=0, wn=0, tq=0; r.list.forEach(function(it){ tq+=Number(it.x.a)||0; if(it.d<0) o++; else if(it.d<=7) w7++; else wn++; });
     $("nrK1").textContent=itFmt(o); $("nrK2").textContent=itFmt(w7); $("nrK3").textContent=itFmt(wn); $("nrK4").textContent=itFmt(tq);
-    var m=IT.meta; $("itDel").hidden=!IT.manual; $("nrInfo").textContent=m?"📄 "+(m.name||"")+" · "+(m.at||"")+" 기준 · "+itFmt(m.n)+"줄":"";
-    if(!r.list.length){ var tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=8; td.style.cssText="text-align:center;color:var(--muted);padding:24px"; td.textContent=IT.rows.length?"임박한 재고가 없어요 🎉":"재고현황을 올리면 임박 재고가 보여요."; tr.appendChild(td); tb.appendChild(tr); return; }
+    var src=IT.meta&&IT.meta.at==="저장 중"?IT:nearSrc(), m=src.meta; $("itDel").hidden=!IT.manual; $("nrInfo").textContent=m?"📄 "+(m.name||"")+" · "+(m.at||"")+" 기준 · "+itFmt(m.n)+"줄":"";
+    if(!r.list.length){ var tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=8; td.style.cssText="text-align:center;color:var(--muted);padding:24px"; td.textContent=src.rows.length?"임박한 재고가 없어요 🎉":"재고현황을 올리면 임박 재고가 보여요."; tr.appendChild(td); tb.appendChild(tr); return; }
     r.list.forEach(function(it){ var x=it.x, tr=document.createElement("tr");
       var td=document.createElement("td"); td.appendChild(itDcell(it.d,N)); tr.appendChild(td);
       [x.e, x.c, x.n||"", it.t, x.l||"-", x.st||"", itFmt(x.a)].forEach(function(v,i){ var c=document.createElement("td"); c.textContent=v; if(i===6) c.style.textAlign="right"; tr.appendChild(c); });
