@@ -6,6 +6,7 @@
 <title>오산센터 물류 관리</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-db.js"></script>
+<meta name="claude:search" content="Logistics center management dashboard for a warehouse team. Track inbound schedules, outbound shipments, claims, returns, stock and near-expiry items, and monthly closing. Sidebar menu with KPI cards and tables.">
 <style>
 :root{--bg:#f4f5f7;--side:#ffffff;--card:#ffffff;--text:#1c1e21;--muted:#62666d;--line:#e2e4e8;--accent:#2b5fd9;--accent-soft:#e8eefc;--ok:#2f7d4f;--ok-soft:#e3f2e8;--warn:#9a5b13;--warn-soft:#f6ecdd;--red:#c0392b;--red-soft:#fbe5e2;--input:#ffffff}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#131417;--side:#1b1d21;--card:#1f2125;--text:#e9eaec;--muted:#a1a5ad;--line:#33363c;--accent:#86a8f5;--accent-soft:#222c43;--ok:#7fcf9c;--ok-soft:#1d3226;--warn:#e0a85c;--warn-soft:#352a1b;--red:#ef8a7e;--red-soft:#3a201d;--input:#17181b}}
@@ -371,8 +372,10 @@ th{font-size:11px;font-weight:500;background:transparent}
         <button class="tile" data-open="in-plan"><i class="ti">🚛</i><b>입고 예정</b><span>오늘·내일 입고 등록과 도착 체크</span></button>
         <button class="tile" data-open="in-sum"><i class="ti">📊</i><b>월 입고 집계</b><span>화주사별 일자별 파렛트·박스</span></button>
         <button class="tile" data-open="out-car"><i class="ti">🚚</i><b>차량출고</b><span>B2B 출고 입력과 비용 자동 계산</span></button>
+        <button class="tile" data-open="st-near"><i class="ti">⏰</i><b>임박재고</b><span id="hNear">7일 이내·기한 지남</span></button>
       </div>
     </div>
+    <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">⏰ 임박재고 <button type="button" class="b" data-open="st-near" style="font-size:12px">전체 보기 ›</button></h2><div id="hNearInfo" style="color:var(--muted);font-size:12px;margin:-6px 0 8px"></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:var(--muted)"><th style="padding:4px 6px">D-day</th><th style="padding:4px 6px">소비기한</th><th style="padding:4px 6px">상품명</th><th style="padding:4px 6px">로케이션</th><th style="padding:4px 6px;text-align:right">가용</th></tr></thead><tbody id="hNearBody"></tbody></table></div></div>
     <div class="card"><h2>카카오톡</h2><div id="recent"><div class="empty">아직 없어요</div></div></div>
   </section>
 
@@ -3658,6 +3661,20 @@ th{font-size:11px;font-weight:500;background:transparent}
     out.sort(function(a,b){ return a.d-b.d || String(a.x.c).localeCompare(String(b.x.c)); });
     return {list:out, N:N};
   }
+  // 홈 화면 임박재고 (임박재고 화면 필터와 상관없이 7일 이내 + 기한 지남)
+  function renderHomeNear(){
+    var tb=$("hNearBody"); if(!tb) return; tb.textContent="";
+    var src=typeof nearSrc==="function"?nearSrc():{meta:IT.meta, rows:IT.rows}, m=src.meta, list=[];
+    src.rows.forEach(function(x){ if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return; var d=itDday(x.e); if(d==null || d>7) return; list.push({d:d, x:x}); });
+    list.sort(function(a,b){ return a.d-b.d || String(a.x.c).localeCompare(String(b.x.c)); });
+    $("hNear").textContent=itFmt(list.length)+"건 · 7일 이내·기한 지남";
+    $("hNearInfo").textContent=m?(m.name||"")+" · "+(m.at||"")+" 기준"+(list.length>10?" · 가까운 10건만 표시":""):"";
+    if(!list.length){ var tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=5; td.style.cssText="text-align:center;color:var(--muted);padding:16px"; td.textContent=src.rows.length?"임박한 재고가 없어요 🎉":"재고현황을 올리면 임박 재고가 보여요."; tr.appendChild(td); tb.appendChild(tr); return; }
+    list.slice(0,10).forEach(function(it){ var x=it.x, tr=document.createElement("tr"); tr.style.borderTop="1px solid var(--line)";
+      var td=document.createElement("td"); td.style.padding="5px 6px"; td.appendChild(itDcell(it.d,7)); tr.appendChild(td);
+      [x.e, x.n||x.c||"", x.l||"-", itFmt(x.a)].forEach(function(v,i){ var c=document.createElement("td"); c.style.padding="5px 6px"; c.textContent=v; if(i===3) c.style.textAlign="right"; tr.appendChild(c); });
+      tb.appendChild(tr); });
+  }
   // ---- 브라우저 알림: 새 재고(자동 수집·직접 업로드)에 임박재고가 있으면 하루 한 번 PC 팝업 ----
   function nearNotiCount(src, N){ var n=0, q=0;
     (src.rows||[]).forEach(function(x){ if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return; var d=itDday(x.e); if(d!=null && d<=N){ n++; q+=Number(x.a)||0; } });
@@ -3691,6 +3708,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       if(st==null) return; if(IT_STAMP!==null && st!==IT_STAMP) itLoadAuto(true); IT_STAMP=st; }).catch(function(){});
   }, 300000);
   function renderNear(){
+    try{ renderHomeNear(); }catch(e){ console.error(e); }
     try{ nearNotify(); }catch(e){ console.error(e); }
     var r=nearList(), N=r.N, tb=$("nrBody"); tb.textContent="";
     var o=0, w7=0, wn=0, tq=0; r.list.forEach(function(it){ tq+=Number(it.x.a)||0; if(it.d<0) o++; else if(it.d<=7) w7++; else wn++; });
