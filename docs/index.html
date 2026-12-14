@@ -6,7 +6,6 @@
 <title>오산센터 물류 관리</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-db.js"></script>
-<meta name="claude:search" content="Logistics center management dashboard for a warehouse team. Track inbound schedules, outbound shipments, claims, returns, stock and near-expiry items, and monthly closing. Sidebar menu with KPI cards and tables.">
 <style>
 :root{--bg:#f4f5f7;--side:#ffffff;--card:#ffffff;--text:#1c1e21;--muted:#62666d;--line:#e2e4e8;--accent:#2b5fd9;--accent-soft:#e8eefc;--ok:#2f7d4f;--ok-soft:#e3f2e8;--warn:#9a5b13;--warn-soft:#f6ecdd;--red:#c0392b;--red-soft:#fbe5e2;--input:#ffffff}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#131417;--side:#1b1d21;--card:#1f2125;--text:#e9eaec;--muted:#a1a5ad;--line:#33363c;--accent:#86a8f5;--accent-soft:#222c43;--ok:#7fcf9c;--ok-soft:#1d3226;--warn:#e0a85c;--warn-soft:#352a1b;--red:#ef8a7e;--red-soft:#3a201d;--input:#17181b}}
@@ -961,7 +960,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       <h2 id="retFormTitle">고객반품 입력</h2>
       <form id="retForm" autocomplete="off">
       <div class="grid">
-        <label class="wide"><span class="req">원송장번호</span><span style="display:flex;gap:6px"><input name="wb" placeholder="송장번호 입력 후 Enter (통합내역에서 수취인명·품목을 찾아요)" style="flex:1"><button type="button" class="b" id="retLookup">조회</button></span><p class="wbstat" id="retStat"></p></label>
+        <label class="wide"><span class="req">원송장번호</span><span style="display:flex;gap:6px"><input name="wb" placeholder="송장번호 입력 후 Enter (통합내역·OMS 주문에서 수취인명·품목을 찾아요)" style="flex:1"><button type="button" class="b" id="retLookup">조회</button></span><p class="wbstat" id="retStat"></p></label>
         <label><span class="req">구분</span><select name="kind" required><option value="">선택</option><option value="고객사요청">고객사요청</option><option value="고객반품">고객반품</option><option value="사고">사고 (무료)</option></select></label>
         <label>수취인명<input name="cust" placeholder="자동입력 또는 직접 입력"></label>
         <label><span class="req">회수요청일</span><input type="date" name="d" required></label>
@@ -1160,6 +1159,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       SOON[k].slice(1).forEach(function(x){ var li=document.createElement("li"); li.textContent=x; ul.appendChild(li); });
       $("s-soon").hidden=false;
     } else { $("s-"+k).hidden=false; }
+    if(k==="st-near" && typeof itLoadAuto==="function") itLoadAuto(false);
     document.querySelectorAll(".mi").forEach(function(m){ m.classList.toggle("on", m.dataset.open===k); }); if(typeof syncGroups==="function") syncGroups();
     $("side").classList.remove("open");
     renderTabs(); window.scrollTo(0,0);
@@ -1733,18 +1733,27 @@ th{font-size:11px;font-weight:500;background:transparent}
     var k=ordBucket(wb); if(ORD_CACHE[k]) return Promise.resolve(ORD_CACHE[k]);
     return Promise.resolve(db.doc(k).get()).then(function(sn){ var e=(sn && sn.exists && sn.data() && sn.data().e)||{}; ORD_CACHE[k]=e; return e; });
   }
+  // 송장 조회: 올린 통합내역 먼저, 없으면 OMS 자동 수집(Supabase outbound_raw)에서 찾기
+  var OB=null;
+  function obLookup(wb){
+    if(!OB) OB=(window.claude && claude.use ? Promise.resolve(claude.use("outbound")) : Promise.resolve(null)).catch(function(){ return null; });
+    return OB.then(function(ob){ return ob && ob.lookup ? ob.lookup(wb) : null; }).catch(function(err){ console.error(err); return null; });
+  }
+  function lookupOrder(wb){
+    var bk=db ? getBucket(wb).catch(function(){ return {}; }) : Promise.resolve({});
+    return bk.then(function(e){ return e[wb] || obLookup(wb); }).then(function(o){ return o || null; });
+  }
   function pickedItems(){ return ordItems.filter(function(x){ return x.on; }); }
   function lookupWaybill(){
     var wb=F.waybill.value.replace(/\s|-/g,""), st=$("wbStat");
     if(!wb){ st.textContent=""; return; }
     if(!db){ st.className="wbstat no"; st.textContent="아직 연결 중이에요. 잠시 뒤 다시 눌러 주세요."; return; }
     st.className="wbstat"; st.textContent="조회하는 중…";
-    getBucket(wb).then(function(e){
-      var o=e[wb];
-      if(!o){ ordItems=[]; renderPlist(); st.className="wbstat no"; st.textContent="통합내역에 없는 송장이에요. 직접 입력해 주세요."+(Object.keys(e).length?"":" (통합내역을 아직 안 올렸다면 위 '통합내역 올리기'로 올려 주세요.)"); return; }
+    lookupOrder(wb).then(function(o){
+      if(!o){ ordItems=[]; renderPlist(); st.className="wbstat no"; st.textContent="통합내역·OMS 주문에 없는 송장이에요. 직접 입력해 주세요."; return; }
       if(o.m) F.mall.value=/스마트스토어\s*\(도착보장\)/.test(o.m)?"도착보장":o.m; if(o.n) F.name.value=o.n; if(o.s) F.ship.value=o.s;
       ordItems=(o.it||[]).map(function(x){ return {code:x[0]||"", product:x[1]||"", qty:x[2]||1, amount:x[3]||0, on:false}; });
-      st.className="wbstat ok"; st.textContent="조회 완료: "+[F.mall.value||o.m,o.n,o.s?md(o.s)+" 출고":""].filter(Boolean).join(" · ")+" · 상품 "+ordItems.length+"개";
+      st.className="wbstat ok"; st.textContent=(o.src==="oms"?"OMS 주문에서 ":"")+"조회 완료: "+[F.mall.value||o.m,o.n,o.s?md(o.s)+(o.src==="oms"?" 주문":" 출고"):""].filter(Boolean).join(" · ")+" · 상품 "+ordItems.length+"개";
       if(ordItems.length===1){ ordItems[0].on=true; }
       renderPlist(); syncPicked(); autoFill(false); checkDup();
     }).catch(function(err){ console.error(err); st.className="wbstat no"; st.textContent="조회하지 못했어요. 잠시 뒤 다시 눌러 주세요."; });
@@ -3549,19 +3558,49 @@ th{font-size:11px;font-weight:500;background:transparent}
     return s; }
 
   function renderIt(){ renderNear(); if(typeof renderProd==="function") renderProd(); }
-  function onItSnap(snap){
-    var meta=null, parts={};
-    snap.docs.forEach(function(s){ var d=s.data()||{}; if(s.id==="meta") meta=d; else if(/^p\d+$/.test(s.id)) parts[s.id]=d; });
-    if(!meta){ IT.meta=null; IT.rows=[]; renderIt(); if(STOCK_INV && STOCK_INV.up){ STOCK_INV=null; try{ localStorage.removeItem("ob_stock_inv_v1"); }catch(e){} try{ renderStock(); }catch(e){} } return; }
-    var rows=[], okAll=true;
-    for(var i=0;i<(meta.parts||0);i++){ var p=parts["p"+String(i).padStart(3,"0")]; if(!p || p.up!==meta.up){ okAll=false; break; } (p.r||[]).forEach(function(a){ rows.push(itUnpack(a)); }); }
-    if(!okAll) return; // 올리는 중
+  // 재고 출처 2가지: 직접 올린 엑셀(IT.manual → IT.meta/IT.rows, 품목현황 등) · 실행.bat 자동 수집(IT.auto, Supabase stock_snapshot)
+  // 자동 수집은 임박재고 화면에만 씀 (nearSrc: 둘 중 더 최근 것)
+  function nearSrc(){
+    var m=IT.manual, a=IT.auto;
+    return (m&&a)?((a.meta.up||0)>=(m.meta.up||0)?a:m):(a||m||{meta:null, rows:[]});
+  }
+  function itChoose(){
+    var pick=IT.manual;
+    if(!pick){ IT.meta=null; IT.rows=[]; renderIt(); if(STOCK_INV && STOCK_INV.up){ STOCK_INV=null; try{ localStorage.removeItem("ob_stock_inv_v1"); }catch(e){} try{ renderStock(); }catch(e){} } return; }
+    var meta=pick.meta, rows=pick.rows;
     IT.meta=meta; IT.rows=rows; renderIt();
     if(!STOCK_INV || (STOCK_INV.up||0)<(meta.up||0)){ STOCK_INV={name:meta.name, at:meta.at, up:meta.up, rows:rows}; try{ localStorage.setItem("ob_stock_inv_v1", JSON.stringify(STOCK_INV)); }catch(e){} try{ renderStock(); }catch(e){} }
   }
+  function onItSnap(snap){
+    var meta=null, parts={};
+    snap.docs.forEach(function(s){ var d=s.data()||{}; if(s.id==="meta") meta=d; else if(/^p\d+$/.test(s.id)) parts[s.id]=d; });
+    if(!meta){ IT.manual=null; itChoose(); return; }
+    var rows=[], okAll=true;
+    for(var i=0;i<(meta.parts||0);i++){ var p=parts["p"+String(i).padStart(3,"0")]; if(!p || p.up!==meta.up){ okAll=false; break; } (p.r||[]).forEach(function(a){ rows.push(itUnpack(a)); }); }
+    if(!okAll) return; // 올리는 중
+    IT.manual={meta:meta, rows:rows}; itChoose();
+  }
+  function itFromSnapshot(x){
+    var e=x.extra||{}, st=String(e["재고상태"]||"").trim(), q=Number(x.qty)||0, a=Number(x.avail_qty)||0;
+    var c=String(e["업체 품목코드"]||e["업체품목코드"]||"").replace(/\.0+$/,""), c2=String(x.item_code||"");
+    return {c:c||c2, c2:c2, n:x.item_name||"", e:stockDate(x.expire_date), l:x.location||"", z:String(e["구역"]||""), st:st,
+      ok:a>0 && !/불용|보류|불량|폐기/.test(st), b:String(e["배치번호"]||""), lot:x.lot_no||"", mf:stockDate(e["제조일자"]), q:q, a:a};
+  }
+  var IT_AUTO_AT=0;
+  function itLoadAuto(force){
+    if(!window.claude || !claude.use) return;
+    if(!force && Date.now()-IT_AUTO_AT<60000) return; IT_AUTO_AT=Date.now();
+    Promise.resolve(claude.use("stock")).then(function(sv){ return sv && sv.latest ? sv.latest() : null; }).then(function(r){
+      if(!r || !r.rows.length){ IT.auto=null; renderNear(); return; }
+      var t=new Date(r.loadedAt), up=isNaN(t)?0:t.getTime();
+      var at=isNaN(t)?r.date:t.toLocaleString("ko-KR",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
+      IT.auto={meta:{name:"OMS 자동 수집 ("+r.date+")", at:at, n:r.rows.length, up:up, auto:true}, rows:r.rows.map(itFromSnapshot)};
+      renderNear();
+    }).catch(function(err){ console.error(err); });
+  }
   function itSave(name, out){
     var msg=$("itMsg"); if(!db){ msg.textContent="아직 연결 중이에요. 잠시 뒤 다시 해 주세요."; return Promise.resolve(); }
-    var up=Date.now(), n=Math.ceil(out.length/IT_PART), i=0, oldParts=(IT.meta&&IT.meta.parts)||0;
+    var up=Date.now(), n=Math.ceil(out.length/IT_PART), i=0, oldParts=(IT.manual&&IT.manual.meta.parts)||0;
     var at=new Date().toLocaleString("ko-KR",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit"});
     return new Promise(function(resolve,reject){
       (function next(){
@@ -3576,13 +3615,13 @@ th{font-size:11px;font-weight:500;background:transparent}
   }
   $("itPick").onclick=function(){ $("itFile").value=""; $("itFile").click(); };
   $("itDel").onclick=function(){
-    var b=this, msg=$("itMsg"); if(!db||!IT.meta) return;
+    var b=this, msg=$("itMsg"); if(!db||!IT.manual) return;
     twoStep(b,"🗑 데이터 삭제","한 번 더 누르면 삭제",function(){
-      var n=IT.meta.parts||0, dels=[db.doc("stockinv/meta").delete()];
+      var n=IT.manual.meta.parts||0, dels=[db.doc("stockinv/meta").delete()];
       for(var k=0;k<n;k++) dels.push(db.doc("stockinv/p"+String(k).padStart(3,"0")).delete());
       Promise.all(dels).then(function(){
-        IT.meta=null; IT.rows=[]; STOCK_INV=null; try{ localStorage.removeItem("ob_stock_inv_v1"); }catch(e){}
-        renderIt(); try{ renderStock(); }catch(e){} msg.textContent="재고현황 데이터를 지웠어요.";
+        IT.manual=null; STOCK_INV=null; try{ localStorage.removeItem("ob_stock_inv_v1"); }catch(e){}
+        itChoose(); try{ renderStock(); }catch(e){} msg.textContent="올린 재고현황 데이터를 지웠어요.";
       }).catch(function(err){ console.error(err); msg.textContent="지우지 못했어요. 편집 권한을 확인해 주세요."; })
         .then(function(){ b.textContent="🗑 데이터 삭제"; });
     });
@@ -3597,7 +3636,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       return next();
     }).then(function(out){
       if(!out){ msg.textContent="상품코드·소비기한 열을 찾지 못했어요. 로케이션재고 엑셀인지 확인해 주세요."; return; }
-      IT.meta={name:f.name, at:"저장 중", n:out.length, parts:(IT.meta&&IT.meta.parts)||0}; IT.rows=out; renderIt();
+      IT.meta={name:f.name, at:"저장 중", n:out.length, parts:(IT.manual&&IT.manual.meta.parts)||0}; IT.rows=out; renderIt();
       return itSave(f.name, out).then(function(){ msg.textContent="✅ "+itFmt(out.length)+"줄을 저장했어요. 팀 모두 같은 재고를 봐요."; });
     }).catch(function(err){ console.error(err); msg.textContent="재고현황을 읽거나 저장하지 못했어요. 파일과 편집 권한을 확인해 주세요."; })
       .then(function(){ $("itPick").disabled=false; });
@@ -3605,7 +3644,8 @@ th{font-size:11px;font-weight:500;background:transparent}
   ["nrQ","nrTemp","nrDays","nrView"].forEach(function(id){ $(id).addEventListener("input", renderIt); $(id).addEventListener("change", renderIt); });
   function nearList(){
     var q=$("nrQ").value.trim().toLowerCase(), tp=$("nrTemp").value, v=$("nrView").value, N=Math.max(1,Number($("nrDays").value)||7), out=[];
-    IT.rows.forEach(function(x){
+    var src=IT.meta&&IT.meta.at==="저장 중"?IT:nearSrc();
+    src.rows.forEach(function(x){
       if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return;
       var d=itDday(x.e); if(d==null || d>N) return;
       if(v==="near" && d<0) return; if(v==="over" && d>=0) return;
@@ -3618,7 +3658,7 @@ th{font-size:11px;font-weight:500;background:transparent}
   // 홈 화면 임박재고 (임박재고 화면 필터와 상관없이 7일 이내 + 기한 지남)
   function renderHomeNear(){
     var tb=$("hNearBody"); if(!tb) return; tb.textContent="";
-    var src=nearSrc(), m=src.meta, list=[];
+    var src=typeof nearSrc==="function"?nearSrc():{meta:IT.meta, rows:IT.rows}, m=src.meta, list=[];
     src.rows.forEach(function(x){ if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return; var d=itDday(x.e); if(d==null || d>7) return; list.push({d:d, x:x}); });
     list.sort(function(a,b){ return a.d-b.d || String(a.x.c).localeCompare(String(b.x.c)); });
     $("hNear").textContent=itFmt(list.length);
@@ -3634,8 +3674,8 @@ th{font-size:11px;font-weight:500;background:transparent}
     var r=nearList(), N=r.N, tb=$("nrBody"); tb.textContent="";
     var o=0, w7=0, wn=0, tq=0; r.list.forEach(function(it){ tq+=Number(it.x.a)||0; if(it.d<0) o++; else if(it.d<=7) w7++; else wn++; });
     $("nrK1").textContent=itFmt(o); $("nrK2").textContent=itFmt(w7); $("nrK3").textContent=itFmt(wn); $("nrK4").textContent=itFmt(tq);
-    var m=IT.meta; $("itDel").hidden=!m; $("nrInfo").textContent=m?"📄 "+(m.name||"")+" · "+(m.at||"")+" 기준 · "+itFmt(m.n)+"줄":"";
-    if(!r.list.length){ var tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=8; td.style.cssText="text-align:center;color:var(--muted);padding:24px"; td.textContent=IT.rows.length?"임박한 재고가 없어요 🎉":"재고현황을 올리면 임박 재고가 보여요."; tr.appendChild(td); tb.appendChild(tr); return; }
+    var src=IT.meta&&IT.meta.at==="저장 중"?IT:nearSrc(), m=src.meta; $("itDel").hidden=!IT.manual; $("nrInfo").textContent=m?"📄 "+(m.name||"")+" · "+(m.at||"")+" 기준 · "+itFmt(m.n)+"줄":"";
+    if(!r.list.length){ var tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=8; td.style.cssText="text-align:center;color:var(--muted);padding:24px"; td.textContent=src.rows.length?"임박한 재고가 없어요 🎉":"재고현황을 올리면 임박 재고가 보여요."; tr.appendChild(td); tb.appendChild(tr); return; }
     r.list.forEach(function(it){ var x=it.x, tr=document.createElement("tr");
       var td=document.createElement("td"); td.appendChild(itDcell(it.d,N)); tr.appendChild(td);
       [x.e, x.c, x.n||"", it.t, x.l||"-", x.st||"", itFmt(x.a)].forEach(function(v,i){ var c=document.createElement("td"); c.textContent=v; if(i===6) c.style.textAlign="right"; tr.appendChild(c); });
@@ -4943,9 +4983,8 @@ th{font-size:11px;font-weight:500;background:transparent}
   function cpLookup(x){
     x.info=null; if(!x.wb){ x.st="need"; return Promise.resolve(); }
     x.st="look";
-    var p=db?getBucket(x.wb).catch(function(){ return {}; }):Promise.resolve({});
-    return p.then(function(e){ var o=e[x.wb];
-      if(o){ x.info={n:o.n||"", m:o.m||"", s:o.s||"", it:(o.it||[]).map(function(a){ return a[1]; })}; x.st="ok"; return; }
+    return lookupOrder(x.wb).then(function(o){
+      if(o){ x.info={oms:o.src==="oms", n:o.n||"", m:o.m||"", s:o.s||"", it:(o.it||[]).map(function(a){ return a[1]; })}; x.st="ok"; return; }
       var c=cpClaimName(x.wb); if(c && c.name){ x.info={n:c.name, m:c.mall||"", s:c.ship||"", it:c.product?[c.product]:[]}; x.st="ok"; return; }
       x.st="noord"; });
   }
@@ -4965,7 +5004,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       var tag=x.st==="read"?pill("읽는 중…","w"):x.st==="look"?pill("조회 중…","w"):x.st==="ok"?pill(x.manual?"직접 입력":"인식됨"):x.st==="noord"?pill("통합내역 없음","r"):x.st==="err"?pill("읽기 실패 · 직접 입력","w"):pill("확인 필요","w");
       line.appendChild(inp); line.appendChild(tag);
       var info=document.createElement("div"); info.style.cssText="font-size:12px";
-      if(x.info){ var it=x.info.it||[]; info.textContent=[x.info.n, x.info.m, x.info.s?md(x.info.s)+" 출고":"", it.length?it[0]+(it.length>1?" 외 "+(it.length-1):""):""].filter(Boolean).join(" · "); }
+      if(x.info){ var it=x.info.it||[]; info.textContent=[x.info.n, x.info.m, x.info.s?md(x.info.s)+(x.info.oms?" 주문":" 출고"):"", it.length?it[0]+(it.length>1?" 외 "+(it.length-1):""):""].filter(Boolean).join(" · "); }
       else { info.style.color="var(--muted)"; info.textContent=x.st==="noord"?"통합내역에 없는 송장이에요. 번호를 확인하거나 통합내역을 올려 주세요.":x.st==="read"||x.st==="look"?"":"송장번호를 입력하면 수취인명이 나와요"; }
       mid.appendChild(fn); mid.appendChild(line); mid.appendChild(info);
       var out=document.createElement("div"); out.style.cssText="font-size:12px;font-family:ui-monospace,Menlo,monospace;color:var(--muted);text-align:right;max-width:40%;word-break:break-all"; out.textContent=x.out?"→ "+x.out:"";
@@ -5225,12 +5264,12 @@ th{font-size:11px;font-weight:500;background:transparent}
     if(!db){ st.className="wbstat no"; st.textContent="아직 연결 중이에요."; return; }
     var dup=retRows.filter(function(r){ return r.id!==retEditing && r.data.wb===wb; }).length;
     st.className="wbstat"; st.textContent="조회하는 중…";
-    getBucket(wb).then(function(e){ var o=e[wb];
-      if(!o){ retItems=[]; retFillNames(); st.className="wbstat no"; st.textContent="통합내역에 없는 송장이에요. 직접 입력해 주세요."+(dup?" 이미 "+dup+"줄 등록된 송장이에요.":""); return; }
+    lookupOrder(wb).then(function(o){
+      if(!o){ retItems=[]; retFillNames(); st.className="wbstat no"; st.textContent="통합내역·OMS 주문에 없는 송장이에요. 직접 입력해 주세요."+(dup?" 이미 "+dup+"줄 등록된 송장이에요.":""); return; }
       if(o.n && !RF.cust.value.trim()) RF.cust.value=o.n;
       retItems=(o.it||[]).map(function(x){ return {code:x[0]||"", product:x[1]||"", qty:x[2]||1}; }); retFillNames();
       if(retItems.length===1 && !RF.name.value.trim()){ RF.name.value=retItems[0].product; RF.qty.value=retItems[0].qty; retNameChg(); }
-      st.className="wbstat ok"; st.textContent="조회 완료: "+[o.m,o.n,o.s?md(o.s)+" 출고":""].filter(Boolean).join(" · ")+(retItems.length>1?" · 상품 "+retItems.length+"개 (품명 칸에서 고르세요)":"")+(dup?" · 이미 "+dup+"줄 등록됨":"");
+      st.className="wbstat ok"; st.textContent=(o.src==="oms"?"OMS 주문에서 ":"")+"조회 완료: "+[o.m,o.n,o.s?md(o.s)+(o.src==="oms"?" 주문":" 출고"):""].filter(Boolean).join(" · ")+(retItems.length>1?" · 상품 "+retItems.length+"개 (품명 칸에서 고르세요)":"")+(dup?" · 이미 "+dup+"줄 등록됨":"");
     }).catch(function(err){ console.error(err); st.className="wbstat no"; st.textContent="조회하지 못했어요."; });
   }
   $("retLookup").onclick=retLookup;
@@ -5328,6 +5367,7 @@ th{font-size:11px;font-weight:500;background:transparent}
         $("carSave").disabled=false; renderCar(); clRender();
       }, function(err){ $("carListMsg").textContent="차량출고 목록을 불러오지 못했어요."; console.error(err); });
       db.collection("stockinv").onSnapshot(function(snap){ onItSnap(snap); }, function(err){ console.error(err); });
+      itLoadAuto(true);
       db.collection("prodlist").onSnapshot(function(snap){ onPdSnap(snap); }, function(err){ console.error(err); });
       db.collection("settings").onSnapshot(function(snap){
         $("cRateSave").disabled=false;
