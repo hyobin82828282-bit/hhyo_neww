@@ -19,7 +19,7 @@ COLS = {
 }
 
 
-def upload(file_path):
+def upload(file_path, shipper="목우촌"):
     df = pd.read_excel(file_path, engine="calamine")
     df.columns = df.columns.str.strip()          # 헤더 공백 제거
 
@@ -53,6 +53,7 @@ def upload(file_path):
     df["item_code"] = (codes.loc[df.index].astype(str).str.replace(r"\.0$", "", regex=True).str.strip()
                        .replace({"nan": None, "None": None, "": None}))
 
+    df["shipper"] = shipper
     records = df.astype(object).where(df.notna(), None).to_dict(orient="records")
     if not records:
         print("올릴 데이터가 없습니다 (송장번호가 있는 행 0건).")
@@ -76,6 +77,63 @@ def upload(file_path):
                 time.sleep(3 * attempt)
         done += len(batch)
         print(f"{done} / {len(records)}건 완료")
+
+
+# ---------------------------------------------------------------- 로케이션재고
+# 엑셀 열 이름 후보 (앞에 있는 것부터 사용). 나머지 열은 전부 extra 에 보관
+STOCK_COLS = {
+    "item_code":   ["상품코드"],
+    "item_name":   ["상품명"],
+    "location":    ["로케이션", "로케이션코드", "로케이션명"],
+    "lot_no":      ["LOT", "LOT번호", "로트", "로트번호"],
+    "expire_date": ["유통기한", "소비기한", "유효기한", "유통기한일자"],
+    "qty":         ["재고수량", "현재고", "수량"],
+}
+
+
+def _clean(v):
+    v = "" if v is None else str(v).strip()
+    return None if v in ("", "nan", "None") else v
+
+
+def stock_records(df):
+    """로케이션재고 DataFrame(열 이름 = 엑셀 머리글) → stock_snapshot 행 목록"""
+    found = {k: next((c for c in cands if c in df.columns), None) for k, cands in STOCK_COLS.items()}
+    if not found["item_code"]:
+        raise RuntimeError(f"로케이션재고에 '상품코드' 열이 없음. 실제 열: {list(df.columns)}")
+    lost = [k for k in ("location", "qty") if not found[k]]
+    if lost:
+        print(f"  주의: {lost} 열을 못 찾음 (extra 에만 저장). 실제 열: {list(df.columns)}")
+    used = {c for c in found.values() if c}
+    rows = []
+    for _, r in df.iterrows():
+        rec = {k: _clean(r[c]) if c else None for k, c in found.items()}
+        if not rec["item_code"]:
+            continue
+        rec["item_code"] = rec["item_code"].removesuffix(".0")
+        q = pd.to_numeric(str(rec["qty"] or "").replace(",", ""), errors="coerce")
+        rec["qty"] = 0 if pd.isna(q) else int(q)
+        d = pd.to_datetime(rec["expire_date"], errors="coerce")
+        rec["expire_date"] = None if pd.isna(d) else d.strftime("%Y-%m-%d")
+        rec["extra"] = {c: v for c in df.columns if c not in used and (v := _clean(r[c])) is not None}
+        rows.append(rec)
+    return rows
+
+
+def upload_stock(df, snap_date, shipper="목우촌"):
+    """그날·그 화주사 재고를 Supabase stock_snapshot 에 통째로 교체 (replace_stock 함수, 한 트랜잭션)"""
+    rows = stock_records(df)
+    for attempt in range(1, 4):
+        try:
+            n = supabase.rpc("replace_stock",
+                             {"p_date": snap_date, "p_shipper": shipper, "rows": rows}).execute().data
+            break
+        except Exception as e:
+            if attempt == 3:
+                raise RuntimeError(f"재고 업로드 실패 (기존 데이터 그대로, 다시 실행하면 됨): {e}")
+            print(f"  재시도 {attempt}/2: {e}")
+            time.sleep(3 * attempt)
+    print(f"Supabase 재고: {snap_date} {shipper} {n}행 저장 / 재고수량 합계 {sum(r['qty'] for r in rows):,}")
 
 
 # oms_sync.py 와 같은 폴더에 두면, 그 폴더의 downloads 를 그대로 씀
