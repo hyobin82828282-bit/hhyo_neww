@@ -825,7 +825,6 @@ th{font-size:11px;font-weight:500;background:transparent}
       <label>온도<select id="nrTemp"><option value="">전체</option><option>냉장</option><option>냉동</option><option>상온</option><option>기타</option></select></label>
       <label>임박 기준(일)<input type="number" id="nrDays" min="1" step="1" value="7"></label>
       <label>창고 코드<input id="nrWh" value="통합기본" style="width:110px"></label>
-      <label>이동 후 로케이션<input id="nrToLoc" value="EE-01-01" style="width:110px"></label>
       <label>보기<select id="nrView"><option value="">임박 + 기한 지남</option><option value="near">임박만</option><option value="over">기한 지남만</option></select></label>
     </div>
     <div class="kpis">
@@ -3683,20 +3682,20 @@ th{font-size:11px;font-weight:500;background:transparent}
     "* 이동 전 물류센터\n로케이션 코드","* 이동 후 물류센터\n로케이션 코드","* 이동 사유 코드\n( 01: 정리 / 02: 파손 / 03: 적치 / 10: 일괄이동 / 99: 직접 입력)","이동 사유(직접 입력)"];
   function trnsfStCode(st){ st=String(st||"").trim(); if(!st) return "00"; if(/^\d{2}$/.test(st)) return st;
     var m=st.match(/\(([^)]+)\)/), k=m?m[1]:st.replace(/^불용/,""); return TRNSF_ST[k]||TRNSF_ST[st]||""; }
-  function trnsfRows(list, wh, toLoc){
+  function trnsfRows(list, wh){
     var rows=[], miss=[];
     list.forEach(function(it){ var x=it.x, q=Number(x.a)||0; if(q<=0) return;
-      var r=[wh||x.wh||"", x.c2||x.c||"", x.mf||"", x.e||"", x.b||"", x.lot||"", x.ind||"", q, trnsfStCode(x.st), "04", x.l||"", toLoc||"", "99", "소비기한 임박"];
-      if(!r[0]||!r[1]||!r[6]||!r[8]||!r[10]||!r[11]) miss.push(r[1]);
+      var r=[wh||x.wh||"", x.c2||x.c||"", x.mf||"", x.e||"", x.b||"", x.lot||"", x.ind||"", q, trnsfStCode(x.st), "04", x.l||"", x.l||"", "99", "소비기한 임박"];
+      if(!r[0]||!r[1]||!r[6]||!r[8]||!r[10]) miss.push(r[1]);
       rows.push(r); });
     return {rows:rows, miss:miss};
   }
-  [["nrWh","ob_trnsf_wh"],["nrToLoc","ob_trnsf_toloc"]].forEach(function(p){ var el=$(p[0]);
+  [["nrWh","ob_trnsf_wh"]].forEach(function(p){ var el=$(p[0]);
     try{ var sv=localStorage.getItem(p[1]); if(sv) el.value=sv; }catch(e){}
     el.addEventListener("change", function(){ try{ localStorage.setItem(p[1], this.value.trim()); }catch(e){} }); });
   $("nrTrnsf").onclick=function(){
     var msg=$("itMsg"); if(!dl) return;
-    var r=nearList(), t=trnsfRows(r.list, $("nrWh").value.trim(), $("nrToLoc").value.trim());
+    var r=nearList(), t=trnsfRows(r.list, $("nrWh").value.trim());
     if(!t.rows.length){ msg.textContent="옮길 임박 재고(가용수량 있음)가 없어요."; return; }
     var note="* 실제 데이터는 4행부터 인식되므로 입력되어 있는 샘플 데이터(4~5행)는 삭제 후 작성해주세요.";
     var d=new Date(), ds=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
