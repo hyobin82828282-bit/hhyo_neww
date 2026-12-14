@@ -817,6 +817,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       <button type="button" class="b danger" id="itDel" hidden style="font-size:11px;padding:3px 8px">🗑 데이터 삭제</button>
       <button type="button" class="b" id="nrXlsx" hidden>엑셀 받기</button>
       <button type="button" class="b" id="nrTrnsf" hidden title="OMS 재고 이동 > 품목 이동 > 품목 이동 업로드 양식">📤 품목이동 업로드 파일</button>
+      <button type="button" class="b" id="nrNoti" title="임박재고가 있으면 PC 팝업 알림">🔔 알림 켜기</button>
       <span id="itMsg" style="font-size:12px"></span>
       <span id="nrInfo" style="font-size:12px;color:var(--muted)"></span>
     </div>
@@ -3657,7 +3658,40 @@ th{font-size:11px;font-weight:500;background:transparent}
     out.sort(function(a,b){ return a.d-b.d || String(a.x.c).localeCompare(String(b.x.c)); });
     return {list:out, N:N};
   }
+  // ---- 브라우저 알림: 새 재고(자동 수집·직접 업로드)에 임박재고가 있으면 하루 한 번 PC 팝업 ----
+  function nearNotiCount(src, N){ var n=0, q=0;
+    (src.rows||[]).forEach(function(x){ if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return; var d=itDday(x.e); if(d!=null && d<=N){ n++; q+=Number(x.a)||0; } });
+    return {n:n, q:q}; }
+  function nearNotiKey(m){ var d=new Date(); return (m&&m.up||"")+"|"+d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+  function nearNotiBtn(){ var b=$("nrNoti"); if(!b) return;
+    if(!("Notification" in window)){ b.hidden=true; return; }
+    var p=Notification.permission; b.textContent=p==="granted"?"🔔 알림 켜짐":p==="denied"?"🔕 알림 차단됨":"🔔 알림 켜기";
+    b.title=p==="denied"?"브라우저 주소창 왼쪽 자물쇠 → 알림 허용으로 바꿔 주세요":"임박재고가 있으면 PC 팝업 알림"; }
+  function nearNotify(){
+    if(!("Notification" in window) || Notification.permission!=="granted") return;
+    var src=nearSrc(), m=src.meta; if(!m || !src.rows.length) return;
+    var key=nearNotiKey(m), last=""; try{ last=localStorage.getItem("ob_near_noti")||""; }catch(e){}
+    if(key===last) return;
+    var N=Math.max(1,Number($("nrDays").value)||7), c=nearNotiCount(src, N);
+    try{ localStorage.setItem("ob_near_noti", key); }catch(e){}
+    if(!c.n) return;
+    try{ var nt=new Notification("⏰ 임박재고 "+c.n+"건 (소비기한 "+N+"일 이내)", {body:"가용 "+itFmt(c.q)+"개 · 품목이동(불용·임박) 처리가 필요해요.", tag:"near-stock"});
+      nt.onclick=function(){ window.focus(); try{ show("st-near"); }catch(e){} nt.close(); }; }catch(e){ console.error(e); }
+  }
+  $("nrNoti").onclick=function(){
+    if(!("Notification" in window)) return;
+    Promise.resolve(Notification.requestPermission()).then(function(){ nearNotiBtn(); try{ localStorage.removeItem("ob_near_noti"); }catch(e){} nearNotify(); });
+  };
+  nearNotiBtn();
+  // 자동 수집 새 재고 감지: 5분마다 가장 최근 적재 시각만 확인, 바뀌면 다시 읽음
+  var IT_STAMP=null;
+  setInterval(function(){
+    if(!window.claude || !claude.use) return;
+    Promise.resolve(claude.use("stock")).then(function(sv){ return sv && sv.stamp ? sv.stamp() : null; }).then(function(st){
+      if(st==null) return; if(IT_STAMP!==null && st!==IT_STAMP) itLoadAuto(true); IT_STAMP=st; }).catch(function(){});
+  }, 300000);
   function renderNear(){
+    try{ nearNotify(); }catch(e){ console.error(e); }
     var r=nearList(), N=r.N, tb=$("nrBody"); tb.textContent="";
     var o=0, w7=0, wn=0, tq=0; r.list.forEach(function(it){ tq+=Number(it.x.a)||0; if(it.d<0) o++; else if(it.d<=7) w7++; else wn++; });
     $("nrK1").textContent=itFmt(o); $("nrK2").textContent=itFmt(w7); $("nrK3").textContent=itFmt(wn); $("nrK4").textContent=itFmt(tq);

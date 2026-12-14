@@ -17,3 +17,10 @@ t = trnsfRows([{ x: Object.assign({}, x, { ind: "" }) }], "통합기본", "EE-01
 t = trnsfRows([{ x: Object.assign({}, x, { a: 0 }) }], ""); assert.equal(t.rows.length, 0, "가용 0은 제외");
 assert.equal(trnsfStCode("불용(임박)"), "04"); assert.equal(trnsfStCode("정상"), "00"); assert.equal(trnsfStCode(""), "00");
 console.log("trnsf ok");
+
+// 브라우저 알림: 임박 건수 세기 (가용 있고 N일 이내, 기한 지남 포함)
+eval(grab("itToday") + ";" + grab("itDday") + ";" + grab("nearNotiCount") + ";global.nearNotiCount=nearNotiCount;");
+const iso = d => { const t = new Date(); t.setDate(t.getDate() + d); return t.getFullYear() + "-" + String(t.getMonth() + 1).padStart(2, "0") + "-" + String(t.getDate()).padStart(2, "0"); };
+const c = nearNotiCount({ rows: [{ ok: true, e: iso(3), a: 5 }, { ok: true, e: iso(-1), a: 2 }, { ok: true, e: iso(10), a: 9 }, { ok: false, e: iso(1), a: 0 }, { ok: true, e: "2999-12-31", a: 1 }] }, 7);
+assert.deepEqual(c, { n: 2, q: 7 });
+console.log("noti ok");
