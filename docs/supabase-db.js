@@ -265,6 +265,12 @@
 
   // ---- OMS 자동 수집 로케이션재고(stock_snapshot): 가장 최근 날짜 하루치 ----
   var stock = {
+    // 새 재고가 올라왔는지만 가볍게 확인 (가장 최근 loaded_at 한 줄)
+    stamp: function () {
+      return ready.then(function () {
+        return sb.from("stock_snapshot").select("snap_date,loaded_at").order("loaded_at", { ascending: false }).limit(1).maybeSingle();
+      }).then(function (r) { var t = chk(r); return t ? t.snap_date + "|" + t.loaded_at : ""; });
+    },
     latest: function () {
       return ready.then(function () {
         return sb.from("stock_snapshot").select("snap_date").order("snap_date", { ascending: false }).limit(1).maybeSingle();

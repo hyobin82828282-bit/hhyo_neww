@@ -38,7 +38,7 @@ eval(grab("stockDate") + ";" + grab("itFromSnapshot") + ";global.itFromSnapshot=
   assert.equal(r.rows.length, 1101, "1000건 넘게 그날 것만 전부");
   assert.equal(r.loadedAt, "2026-12-14T03:00:00Z");
   const x = itFromSnapshot(r.rows.find(z => z.item_code === "P1"));
-  assert.deepEqual(x, { c: "8801", c2: "P1", n: "햄", e: "2026-12-20", l: "A-01", z: "냉장", st: "정상", ok: true, b: "", lot: "L1", mf: "2026-12-01", q: 10, a: 8 });
+  assert.deepEqual(x, { c: "8801", c2: "P1", n: "햄", e: "2026-12-20", l: "A-01", z: "냉장", st: "정상", ok: true, b: "", lot: "L1", mf: "2026-12-01", q: 10, a: 8, wh: "", ind: "" });
   assert.equal(itFromSnapshot(r.rows.find(z => z.item_code === "X1")).ok, false, "보류·가용 0 은 임박 대상 아님");
   table.length = 0;
   assert.equal(await sv.latest(), null, "데이터 없으면 null");

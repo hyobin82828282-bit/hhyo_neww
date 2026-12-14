@@ -361,7 +361,6 @@ th{font-size:11px;font-weight:500;background:transparent}
       <div class="kpi"><i class="ki">💸</i><small>이번 달 총변상액</small><b id="hAmount">0원</b></div>
       <div class="kpi alert"><i class="ki">🚨</i><small>택배사고 접수 대기</small><b id="hNoFee">0</b></div>
       <div class="kpi"><i class="ki">✏️</i><small>사고접수 택배비 빈칸</small><b id="hOpen">0</b></div>
-      <div class="kpi alert" data-open="st-near" style="cursor:pointer"><i class="ki">⏰</i><small>임박재고 (7일 이내·지남)</small><b id="hNear">0</b></div>
     </div>
     <div class="card"><h2>바로 가기</h2>
       <div class="tiles">
@@ -372,6 +371,7 @@ th{font-size:11px;font-weight:500;background:transparent}
         <button class="tile" data-open="in-plan"><i class="ti">🚛</i><b>입고 예정</b><span>오늘·내일 입고 등록과 도착 체크</span></button>
         <button class="tile" data-open="in-sum"><i class="ti">📊</i><b>월 입고 집계</b><span>화주사별 일자별 파렛트·박스</span></button>
         <button class="tile" data-open="out-car"><i class="ti">🚚</i><b>차량출고</b><span>B2B 출고 입력과 비용 자동 계산</span></button>
+        <button class="tile" data-open="st-near"><i class="ti">⏰</i><b>임박재고</b><span id="hNear">7일 이내·기한 지남</span></button>
       </div>
     </div>
     <div class="card"><h2 style="display:flex;justify-content:space-between;align-items:center">⏰ 임박재고 <button type="button" class="b" data-open="st-near" style="font-size:12px">전체 보기 ›</button></h2><div id="hNearInfo" style="color:var(--muted);font-size:12px;margin:-6px 0 8px"></div><div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:13px"><thead><tr style="text-align:left;color:var(--muted)"><th style="padding:4px 6px">D-day</th><th style="padding:4px 6px">소비기한</th><th style="padding:4px 6px">상품명</th><th style="padding:4px 6px">로케이션</th><th style="padding:4px 6px;text-align:right">가용</th></tr></thead><tbody id="hNearBody"></tbody></table></div></div>
@@ -818,6 +818,8 @@ th{font-size:11px;font-weight:500;background:transparent}
       <input type="file" id="itFile" accept=".xlsx" hidden>
       <button type="button" class="b danger" id="itDel" hidden style="font-size:11px;padding:3px 8px">🗑 데이터 삭제</button>
       <button type="button" class="b" id="nrXlsx" hidden>엑셀 받기</button>
+      <button type="button" class="b" id="nrTrnsf" hidden title="OMS 재고 이동 > 품목 이동 > 품목 이동 업로드 양식">📤 품목이동 업로드 파일</button>
+      <button type="button" class="b" id="nrNoti" title="임박재고가 있으면 PC 팝업 알림">🔔 알림 켜기</button>
       <span id="itMsg" style="font-size:12px"></span>
       <span id="nrInfo" style="font-size:12px;color:var(--muted)"></span>
     </div>
@@ -825,6 +827,8 @@ th{font-size:11px;font-weight:500;background:transparent}
       <label>검색<input id="nrQ" placeholder="품목코드·상품명·로케이션"></label>
       <label>온도<select id="nrTemp"><option value="">전체</option><option>냉장</option><option>냉동</option><option>상온</option><option>기타</option></select></label>
       <label>임박 기준(일)<input type="number" id="nrDays" min="1" step="1" value="7"></label>
+      <label>창고 코드<input id="nrWh" value="통합기본" style="width:110px"></label>
+      <label>이동 후 로케이션<input id="nrToLoc" value="EE-01-01" style="width:110px"></label>
       <label>보기<select id="nrView"><option value="">임박 + 기한 지남</option><option value="near">임박만</option><option value="over">기한 지남만</option></select></label>
     </div>
     <div class="kpis">
@@ -1612,7 +1616,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     function ix(){ for(var a=0;a<arguments.length;a++){ var k=h.indexOf(arguments[a]); if(k>=0) return k; } return -1; }
     var ic=ix("업체품목코드","품목코드"), ic2=ix("상품코드"), iname=ix("상품명","품목명"), ie=ix("소비기한","유통기한"), iloc=ix("로케이션"), izone=ix("구역"),
         i1=ix("분류1"), i2=ix("분류2"), i3=ix("분류3"), ist=ix("재고상태"), iq=ix("재고수량"), ia=ix("가용수량"),
-        ib=ix("배치번호"), il=ix("로트번호"), imf=ix("제조일자");
+        ib=ix("배치번호"), il=ix("로트번호"), imf=ix("제조일자"), iwh=ix("물류센터","창고코드","창고"), iin=ix("입고일자");
     if(ic<0) ic=ic2;
     function s(r,k){ return k<0?"":String(r[k]==null?"":r[k]).trim(); }
     var out=[];
@@ -1621,7 +1625,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       var st=s(r,ist), q=iq<0?1:(Number(s(r,iq).replace(/,/g,""))||0), a=ia<0?q:(Number(s(r,ia).replace(/,/g,""))||0);
       var loc=iloc>=0?s(r,iloc):[s(r,i1),s(r,i2),s(r,i3)].filter(Boolean).join("-");
       var ok=a>0 && !/불용|보류|불량|폐기/.test(st);
-      out.push({c:c||c2, c2:c2, n:s(r,iname), e:stockDate(r[ie]), l:loc, z:s(r,izone), st:st, ok:ok, b:s(r,ib), lot:s(r,il), mf:stockDate(r[imf]), q:q, a:a});
+      out.push({c:c||c2, c2:c2, n:s(r,iname), e:stockDate(r[ie]), l:loc, z:s(r,izone), st:st, ok:ok, b:s(r,ib), lot:s(r,il), mf:stockDate(r[imf]), q:q, a:a, wh:s(r,iwh), ind:stockDate(r[iin])});
     });
     return out;
   }
@@ -3530,7 +3534,7 @@ th{font-size:11px;font-weight:500;background:transparent}
 
   /* ===== 품목현황 · 임박재고 ===== */
   var IT={meta:null, rows:[], open:{}}, IT_PART=500;
-  var IT_F=["c","c2","n","e","l","z","st","ok","b","lot","mf","q","a"];
+  var IT_F=["c","c2","n","e","l","z","st","ok","b","lot","mf","q","a","wh","ind"];
   function itPack(r){ return IT_F.map(function(k){ return k==="ok"?(r.ok?1:0):(r[k]==null?"":r[k]); }); }
   function itUnpack(a){ var o={}; IT_F.forEach(function(k,i){ o[k]=k==="ok"?!!a[i]:a[i]; }); return o; }
   function itTemp(n,z,c){ var pt=c&&pdTempOf(c); if(pt) return pt; var t=String(n||"")+" "+String(z||""); return /냉동/.test(t)?"냉동":/냉장/.test(t)?"냉장":/상온|실온/.test(t)?"상온":"기타"; }
@@ -3584,7 +3588,8 @@ th{font-size:11px;font-weight:500;background:transparent}
     var e=x.extra||{}, st=String(e["재고상태"]||"").trim(), q=Number(x.qty)||0, a=Number(x.avail_qty)||0;
     var c=String(e["업체 품목코드"]||e["업체품목코드"]||"").replace(/\.0+$/,""), c2=String(x.item_code||"");
     return {c:c||c2, c2:c2, n:x.item_name||"", e:stockDate(x.expire_date), l:x.location||"", z:String(e["구역"]||""), st:st,
-      ok:a>0 && !/불용|보류|불량|폐기/.test(st), b:String(e["배치번호"]||""), lot:x.lot_no||"", mf:stockDate(e["제조일자"]), q:q, a:a};
+      ok:a>0 && !/불용|보류|불량|폐기/.test(st), b:String(e["배치번호"]||""), lot:x.lot_no||"", mf:stockDate(e["제조일자"]), q:q, a:a,
+      wh:String(e["물류센터"]||e["창고코드"]||e["창고"]||""), ind:stockDate(e["입고일자"])};
   }
   var IT_AUTO_AT=0;
   function itLoadAuto(force){
@@ -3661,7 +3666,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     var src=typeof nearSrc==="function"?nearSrc():{meta:IT.meta, rows:IT.rows}, m=src.meta, list=[];
     src.rows.forEach(function(x){ if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return; var d=itDday(x.e); if(d==null || d>7) return; list.push({d:d, x:x}); });
     list.sort(function(a,b){ return a.d-b.d || String(a.x.c).localeCompare(String(b.x.c)); });
-    $("hNear").textContent=itFmt(list.length);
+    $("hNear").textContent=itFmt(list.length)+"건 · 7일 이내·기한 지남";
     $("hNearInfo").textContent=m?(m.name||"")+" · "+(m.at||"")+" 기준"+(list.length>10?" · 가까운 10건만 표시":""):"";
     if(!list.length){ var tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=5; td.style.cssText="text-align:center;color:var(--muted);padding:16px"; td.textContent=src.rows.length?"임박한 재고가 없어요 🎉":"재고현황을 올리면 임박 재고가 보여요."; tr.appendChild(td); tb.appendChild(tr); return; }
     list.slice(0,10).forEach(function(it){ var x=it.x, tr=document.createElement("tr"); tr.style.borderTop="1px solid var(--line)";
@@ -3669,8 +3674,41 @@ th{font-size:11px;font-weight:500;background:transparent}
       [x.e, x.n||x.c||"", x.l||"-", itFmt(x.a)].forEach(function(v,i){ var c=document.createElement("td"); c.style.padding="5px 6px"; c.textContent=v; if(i===3) c.style.textAlign="right"; tr.appendChild(c); });
       tb.appendChild(tr); });
   }
+  // ---- 브라우저 알림: 새 재고(자동 수집·직접 업로드)에 임박재고가 있으면 하루 한 번 PC 팝업 ----
+  function nearNotiCount(src, N){ var n=0, q=0;
+    (src.rows||[]).forEach(function(x){ if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return; var d=itDday(x.e); if(d!=null && d<=N){ n++; q+=Number(x.a)||0; } });
+    return {n:n, q:q}; }
+  function nearNotiKey(m){ var d=new Date(); return (m&&m.up||"")+"|"+d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate(); }
+  function nearNotiBtn(){ var b=$("nrNoti"); if(!b) return;
+    if(!("Notification" in window)){ b.hidden=true; return; }
+    var p=Notification.permission; b.textContent=p==="granted"?"🔔 알림 켜짐":p==="denied"?"🔕 알림 차단됨":"🔔 알림 켜기";
+    b.title=p==="denied"?"브라우저 주소창 왼쪽 자물쇠 → 알림 허용으로 바꿔 주세요":"임박재고가 있으면 PC 팝업 알림"; }
+  function nearNotify(){
+    if(!("Notification" in window) || Notification.permission!=="granted") return;
+    var src=nearSrc(), m=src.meta; if(!m || !src.rows.length) return;
+    var key=nearNotiKey(m), last=""; try{ last=localStorage.getItem("ob_near_noti")||""; }catch(e){}
+    if(key===last) return;
+    var N=Math.max(1,Number($("nrDays").value)||7), c=nearNotiCount(src, N);
+    try{ localStorage.setItem("ob_near_noti", key); }catch(e){}
+    if(!c.n) return;
+    try{ var nt=new Notification("⏰ 임박재고 "+c.n+"건 (소비기한 "+N+"일 이내)", {body:"가용 "+itFmt(c.q)+"개 · 품목이동(불용·임박) 처리가 필요해요.", tag:"near-stock"});
+      nt.onclick=function(){ window.focus(); try{ show("st-near"); }catch(e){} nt.close(); }; }catch(e){ console.error(e); }
+  }
+  $("nrNoti").onclick=function(){
+    if(!("Notification" in window)) return;
+    Promise.resolve(Notification.requestPermission()).then(function(){ nearNotiBtn(); try{ localStorage.removeItem("ob_near_noti"); }catch(e){} nearNotify(); });
+  };
+  nearNotiBtn();
+  // 자동 수집 새 재고 감지: 5분마다 가장 최근 적재 시각만 확인, 바뀌면 다시 읽음
+  var IT_STAMP=null;
+  setInterval(function(){
+    if(!window.claude || !claude.use) return;
+    Promise.resolve(claude.use("stock")).then(function(sv){ return sv && sv.stamp ? sv.stamp() : null; }).then(function(st){
+      if(st==null) return; if(IT_STAMP!==null && st!==IT_STAMP) itLoadAuto(true); IT_STAMP=st; }).catch(function(){});
+  }, 300000);
   function renderNear(){
     try{ renderHomeNear(); }catch(e){ console.error(e); }
+    try{ nearNotify(); }catch(e){ console.error(e); }
     var r=nearList(), N=r.N, tb=$("nrBody"); tb.textContent="";
     var o=0, w7=0, wn=0, tq=0; r.list.forEach(function(it){ tq+=Number(it.x.a)||0; if(it.d<0) o++; else if(it.d<=7) w7++; else wn++; });
     $("nrK1").textContent=itFmt(o); $("nrK2").textContent=itFmt(w7); $("nrK3").textContent=itFmt(wn); $("nrK4").textContent=itFmt(tq);
@@ -3687,6 +3725,34 @@ th{font-size:11px;font-weight:500;background:transparent}
     var body=r.list.map(function(it){ var x=it.x; return [it.d<0?"D+"+(-it.d):it.d===0?"D-day":"D-"+it.d, x.e, x.c, x.n||"", it.t, x.l||"", x.st||"", Number(x.a)||0, x.lot||"", x.b||""]; });
     var d=new Date(), ds=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
     Promise.resolve(dl.save({filename:"임박재고_"+ds+".xlsx", data:makeXlsx([{name:"임박재고", rows:[head].concat(body)}])})).catch(function(){});
+  };
+  // OMS 품목 이동 업로드(itemTrnsfUpload.xlsx) 양식: 1~3행 안내·머리글, 4행부터 데이터
+  var TRNSF_ST={"가용":"00","정상":"00","불용":"01","불량":"02","파손":"03","임박":"04","만료":"05","대기":"06","분실":"07","폐기":"08","반품불량":"09","재고조사":"10","기타":"11"};
+  var TRNSF_CODES="(00: 가용(가용) / 01: 불용(불용) / 02: 불용(불량) / 03: 불용(파손) / 04: 불용(임박) / 05: 불용(만료) / 06: 불용(대기) / 07: 불용(분실) / 08: 불용(폐기) / 09: 불용(반품불량) / 10: 불용(재고조사) / 11: 불용(기타))";
+  var TRNSF_HEAD=["* 창고 코드","* 상품 코드","제조일자\n(YYYY-MM-DD)","소비기한\n(YYYY-MM-DD)","배치번호","로트번호","* 입고일자\n(YYYY-MM-DD)","* 이동수량",
+    "* 이동 전 재고 상태 코드\n"+TRNSF_CODES,"* 이동 후 재고 상태 코드\n"+TRNSF_CODES,
+    "* 이동 전 물류센터\n로케이션 코드","* 이동 후 물류센터\n로케이션 코드","* 이동 사유 코드\n( 01: 정리 / 02: 파손 / 03: 적치 / 10: 일괄이동 / 99: 직접 입력)","이동 사유(직접 입력)"];
+  function trnsfStCode(st){ st=String(st||"").trim(); if(!st) return "00"; if(/^\d{2}$/.test(st)) return st;
+    var m=st.match(/\(([^)]+)\)/), k=m?m[1]:st.replace(/^불용/,""); return TRNSF_ST[k]||TRNSF_ST[st]||""; }
+  function trnsfRows(list, wh, toLoc){
+    var rows=[], miss=[];
+    list.forEach(function(it){ var x=it.x, q=Number(x.a)||0; if(q<=0) return;
+      var r=[wh||x.wh||"", x.c2||x.c||"", x.mf||"", x.e||"", x.b||"", x.lot||"", x.ind||"", q, trnsfStCode(x.st), "04", x.l||"", toLoc||"", "99", "소비기한 임박"];
+      if(!r[0]||!r[1]||!r[6]||!r[8]||!r[10]||!r[11]) miss.push(r[1]);
+      rows.push(r); });
+    return {rows:rows, miss:miss};
+  }
+  [["nrWh","ob_trnsf_wh"],["nrToLoc","ob_trnsf_toloc"]].forEach(function(p){ var el=$(p[0]);
+    try{ var sv=localStorage.getItem(p[1]); if(sv) el.value=sv; }catch(e){}
+    el.addEventListener("change", function(){ try{ localStorage.setItem(p[1], this.value.trim()); }catch(e){} }); });
+  $("nrTrnsf").onclick=function(){
+    var msg=$("itMsg"); if(!dl) return;
+    var r=nearList(), t=trnsfRows(r.list, $("nrWh").value.trim(), $("nrToLoc").value.trim());
+    if(!t.rows.length){ msg.textContent="옮길 임박 재고(가용수량 있음)가 없어요."; return; }
+    var note="* 실제 데이터는 4행부터 인식되므로 입력되어 있는 샘플 데이터(4~5행)는 삭제 후 작성해주세요.";
+    var d=new Date(), ds=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
+    Promise.resolve(dl.save({filename:"품목이동_임박_"+ds+".xlsx", data:makeXlsx([{name:"Sheet1", rows:[["상품 이동 업로드"],[note],TRNSF_HEAD].concat(t.rows)}])})).catch(function(){});
+    msg.textContent="📤 "+t.rows.length+"줄 · 임박 기준 "+r.N+"일"+(t.miss.length?" · ⚠ 필수값(창고·입고일자·로케이션 등) 빈 줄 "+t.miss.length+"개: 확인해 주세요":"");
   };
   /* ===== 품목현황 (상품목록) ===== */
   var PD={meta:null, rows:[], byCode:{}}, PD_PART=400;
@@ -5340,7 +5406,7 @@ th{font-size:11px;font-weight:500;background:transparent}
   if(window.claude && claude.use){
     claude.use("sample").then(function(x){ cpSample=x||null; if(cpSample){ CP.forEach(function(y){ if(y.st==="need" && !y.wb && !y.manual) y.st="wait"; }); cpQueue(); } }).catch(function(){});
     claude.use("mcp").then(function(x){ gsMcp=x||null; if(!x) gsOff="이 화면에서는 구글 연결을 쓸 수 없어요. Claude에서 열고 Google Sheets·Drive 커넥터를 연결해 주세요."; setTimeout(function(){ gsReady=true; gsShow(); gsSchedule(1000); cgsShow(); cgsSchedule(3000); }, 12000); gsShow(); cgsShow(); }).catch(function(){});
-    claude.use("downloads").then(function(x){ dl=x; $("csvList").hidden=!x; $("csvMagang").hidden=!x; $("stockXlsx").hidden=!x; $("cRateTpl").hidden=!x; $("pdXlsx").hidden=!x; $("nrXlsx").hidden=!x; $("carDoc").hidden=!x; $("codXlsx").hidden=!x; try{ renderCar(); }catch(e){} }).catch(function(){});
+    claude.use("downloads").then(function(x){ dl=x; $("csvList").hidden=!x; $("csvMagang").hidden=!x; $("stockXlsx").hidden=!x; $("cRateTpl").hidden=!x; $("pdXlsx").hidden=!x; $("nrXlsx").hidden=!x; $("nrTrnsf").hidden=!x; $("carDoc").hidden=!x; $("codXlsx").hidden=!x; try{ renderCar(); }catch(e){} }).catch(function(){});
     claude.use("db").then(function(d){
       if(!d){ clearTimeout(timer); setSync("저장소를 쓸 수 없어요","로그인한 상태로 열어 주세요","bad"); return; }
       db=d;
