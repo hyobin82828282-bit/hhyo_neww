@@ -361,17 +361,20 @@ def save_to_sqlite(file_path):
 
         # 원주문 송장 찾기: ①주문번호+상품주문번호 ②없으면 주문번호+상품코드
         # (오늘 파일에 없던 원주문도 DB에 예전 데이터가 있으면 찾음)
-        for match in (["주문번호", "상품주문번호"], ["주문번호", "상품코드"]):
-            cond = " AND ".join(f"o.{q(c)} = {RETURN_TABLE}.{q(c)}" for c in match)
-            conn.execute(f"""
-                UPDATE {RETURN_TABLE} SET 원주문송장번호 = (
-                    SELECT group_concat(DISTINCT o.주문송장번호) FROM {TABLE} o WHERE {cond})
-                WHERE COALESCE(원주문송장번호, '') = ''
-                  AND EXISTS (SELECT 1 FROM {TABLE} o WHERE {cond})""")
-        missing = conn.execute(f"""SELECT COUNT(*) FROM {RETURN_TABLE}
-                                   WHERE COALESCE(원주문송장번호,'') = ''""").fetchone()[0] \
-            if len(ret) or conn.execute(
-                "SELECT 1 FROM sqlite_master WHERE name=?", (RETURN_TABLE,)).fetchone() else 0
+        # 반품이 한 번도 없었으면 반품 테이블이 없음 → 건너뜀
+        has_ret = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (RETURN_TABLE,)).fetchone()
+        missing = 0
+        if has_ret:
+            for match in (["주문번호", "상품주문번호"], ["주문번호", "상품코드"]):
+                cond = " AND ".join(f"o.{q(c)} = {RETURN_TABLE}.{q(c)}" for c in match)
+                conn.execute(f"""
+                    UPDATE {RETURN_TABLE} SET 원주문송장번호 = (
+                        SELECT group_concat(DISTINCT o.주문송장번호) FROM {TABLE} o WHERE {cond})
+                    WHERE COALESCE(원주문송장번호, '') = ''
+                      AND EXISTS (SELECT 1 FROM {TABLE} o WHERE {cond})""")
+            missing = conn.execute(f"""SELECT COUNT(*) FROM {RETURN_TABLE}
+                                       WHERE COALESCE(원주문송장번호,'') = ''""").fetchone()[0]
         o_total = conn.execute(f"SELECT COUNT(*) FROM {TABLE}").fetchone()[0]
 
     print(f"출고 DB: 신규 {o_new} / 갱신 {o_upd} / 누적 {o_total}  "
