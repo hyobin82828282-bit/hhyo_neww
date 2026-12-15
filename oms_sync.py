@@ -26,10 +26,13 @@ MAIN_URL = "https://oms.ourbox.co.kr/om/main.do"
 PROFILE_DIR = os.path.abspath("./oms_chrome")  # 로그인 세션 저장 폴더 (공유 금지)
 CDP_PORT = 9222
 CHROME_PATHS = [
+    os.environ.get("CHROME_PATH", ""),  # 직접 지정할 때
     r"C:\Program Files\Google\Chrome\Application\chrome.exe",
     r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
     os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
+    "/usr/bin/google-chrome",  # GitHub Actions(리눅스)
 ]
+IN_ACTIONS = os.environ.get("GITHUB_ACTIONS") == "true"  # GitHub 서버에서 실행 중
 LOCATION_STOCK_URL = "https://oms.ourbox.co.kr/wm/stock/sach/sachList.do"  # 비우면 메뉴 클릭으로 이동
 MANAGE_URL = "https://oms.ourbox.co.kr/om/order/manage/manageList.do"
 OMS_ID = os.environ.get("OMS_ID", "")
@@ -87,7 +90,8 @@ def ensure_login(page):
         last_click = 0
         while "main.do" not in page.url:
             if time.time() > deadline:
-                raise RuntimeError("로그인 5분 초과")
+                page.screenshot(path=os.path.abspath("debug_screen.png"))
+                raise RuntimeError("로그인 5분 초과 (보안 확인을 못 넘었을 수 있음, debug_screen.png 확인)")
             # '중복 로그인' 팝업 → 확인 (기존 로그인 해제)
             dup = page.get_by_text("중복 로그인")
             if dup.count() and dup.first.is_visible():
@@ -132,7 +136,7 @@ def select_shipper(page):
 
 def start_chrome():
     """일반 크롬을 원격 조작 포트를 열어 실행 (자동화 표시 없음 → 보안 확인 통과)"""
-    chrome = next((c for c in CHROME_PATHS if os.path.exists(c)), None)
+    chrome = next((c for c in CHROME_PATHS if c and os.path.exists(c)), None)
     if not chrome:
         raise RuntimeError("chrome.exe를 찾지 못함. CHROME_PATHS에 크롬 경로 추가 필요")
     subprocess.Popen([
@@ -423,6 +427,8 @@ def save_location_stock(file_path):
 def supabase_ready():
     if os.environ.get("SUPABASE_URL") and os.environ.get("SUPABASE_SERVICE_KEY"):
         return True
+    if IN_ACTIONS:
+        raise RuntimeError("GitHub Secrets에 SUPABASE_URL / SUPABASE_SERVICE_KEY 를 넣어 주세요")
     print("Supabase 업로드 건너뜀 (SUPABASE_URL / SUPABASE_SERVICE_KEY 미설정)")
     return False
 
@@ -437,6 +443,8 @@ def upload_to_supabase(file_path):
         upload(file_path, SHIPPER)
     except (Exception, SystemExit) as e:  # 업로드 실패해도 나머지 수집은 계속
         print(f"Supabase 업로드 실패: {e}")
+        if IN_ACTIONS:  # 서버 실행은 실패로 표시해야 알 수 있음
+            raise
 
 
 def upload_stock_to_supabase(df, snap_date):
@@ -448,6 +456,8 @@ def upload_stock_to_supabase(df, snap_date):
         upload_stock(df, snap_date, SHIPPER)
     except (Exception, SystemExit) as e:
         print(f"Supabase 재고 업로드 실패: {e}")
+        if IN_ACTIONS:
+            raise
 
 
 def main():

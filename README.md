@@ -31,6 +31,18 @@ pip install playwright pandas openpyxl supabase python-calamine
 - PC가 켜져 있고 로그인돼 있어야 실행됩니다
 - 그냥 더블클릭하면 지금처럼 주문 + 재고를 받습니다.
 
+## PC 없이 자동 실행 (GitHub Actions, 시험 중)
+
+`.github/workflows/oms-orders.yml` = 매일 08:50(한국시간) GitHub 서버가 **주문만** 받아 Supabase에 올립니다. PC가 꺼져 있어도 됩니다.
+
+1. 저장소 > Settings > Secrets and variables > Actions > **New repository secret** 으로 4개 등록: `OMS_ID`, `OMS_PW`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`
+2. Actions 탭 > "OMS 주문 자동수집" > **Run workflow** 로 시험
+3. 실패하면 그 실행 화면 아래 `debug-screen` 파일(화면 캡처)로 원인 확인
+
+- 시작이 10~30분 늦을 수 있습니다. PC의 `osan_logistics.db`에는 쌓이지 않습니다 (Supabase만).
+- OMS 로그인 보안 확인이 해외 서버를 막으면 동작하지 않습니다 → 그땐 작업 스케줄러 방식 사용
+- 잘 되면 PC 작업 스케줄러의 "OMS 주문 자동수집"은 "사용 안 함"으로 (두 번 실행 방지)
+
 ## 실행 (cmd로 직접)
 
 1. `oms_sync.py`가 있는 폴더로 이동합니다. (예: 바탕화면 `OMS` 폴더)
