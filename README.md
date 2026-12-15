@@ -28,20 +28,10 @@ pip install playwright pandas openpyxl supabase python-calamine
 - 둘 다 질문·멈춤 없이 끝납니다.
 - **등록: `작업등록.bat` 더블클릭** → 매일 08:50 "OMS 주문 자동수집", 17:20 "OMS 재고 자동수집" 작업이 만들어집니다 (다시 눌러도 덮어쓰기)
 - 직접 설정할 때: 작업 스케줄러 > 작업 > 동작 > 편집 → **인수 추가**에 `주문` 또는 `재고` 입력 (다른 화주사는 `주문 빙그레`)
-- **PC가 켜져 있고 로그인돼 있어야 실행됩니다** (화면 잠금은 괜찮음. 꺼짐·절전·로그아웃 상태면 그날은 건너뜀)
+- **PC가 켜져 있고 로그인돼 있어야 실행됩니다** (화면 잠금 OK. 절전이면 깨워서 실행, 꺼져 있었으면 켜고 로그인한 뒤 바로 실행)
+  - 절전에서 안 깨면: 제어판 > 전원 옵션 > 고급 설정 > 절전 > **절전 모드 해제 타이머 허용 = 사용**
+  - GitHub Actions(서버 실행)는 OMS 로그인 보안 확인을 못 넘어서 쓰지 않습니다
 - 그냥 더블클릭하면 지금처럼 주문 + 재고를 받습니다.
-
-## PC 없이 자동 실행 (GitHub Actions, 시험 중)
-
-`.github/workflows/oms-orders.yml` = 매일 08:50(한국시간) GitHub 서버가 **주문만** 받아 Supabase에 올립니다. PC가 꺼져 있어도 됩니다.
-
-1. 저장소 > Settings > Secrets and variables > Actions > **New repository secret** 으로 4개 등록: `OMS_ID`, `OMS_PW`, `SUPABASE_URL`, `SUPABASE_SERVICE_KEY`
-2. Actions 탭 > "OMS 주문 자동수집" > **Run workflow** 로 시험
-3. 실패하면 그 실행 화면 아래 `debug-screen` 파일(화면 캡처)로 원인 확인
-
-- 시작이 10~30분 늦을 수 있습니다. PC의 `osan_logistics.db`에는 쌓이지 않습니다 (Supabase만).
-- OMS 로그인 보안 확인이 해외 서버를 막으면 동작하지 않습니다 → 그땐 작업 스케줄러 방식 사용
-- 잘 되면 PC 작업 스케줄러의 "OMS 주문 자동수집"은 "사용 안 함"으로 (두 번 실행 방지)
 
 ## 실행 (cmd로 직접)
 
