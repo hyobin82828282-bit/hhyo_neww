@@ -40,8 +40,10 @@ if not OMS_ID or not OMS_PW:
              "  set OMS_ID=아이디\n  set OMS_PW=비밀번호\n  python oms_sync.py")
 # 화주사: 기본 목우촌, 실행할 때 이름을 붙이면 그 화주사로 (예: python oms_sync.py 빙그레)
 # --stock-only : 주문은 건너뛰고 로케이션재고만 (예: 17시20분 자동 실행, 임박재고 기준)
+# --orders-only: 로케이션재고는 건너뛰고 주문만 (예: 8시50분 자동 실행)
 STOCK_ONLY = "--stock-only" in sys.argv[1:]
-_ARGS = [a for a in sys.argv[1:] if a != "--stock-only"]
+ORDERS_ONLY = "--orders-only" in sys.argv[1:]
+_ARGS = [a for a in sys.argv[1:] if a not in ("--stock-only", "--orders-only")]
 SHIPPER = _ARGS[0] if _ARGS else "목우촌"
 
 DOWNLOAD_REASON = "ddddd"  # 다운로드 사유
@@ -462,6 +464,9 @@ def main():
             order_file = download_orders(page)
             save_to_sqlite(order_file)  # 받자마자 저장 (뒤 단계 실패해도 남음)
             upload_to_supabase(order_file)
+        if ORDERS_ONLY:
+            print("주문만 받습니다 (로케이션재고 건너뜀)")
+            return
         stock_df, snap_date = save_location_stock(download_location_stock(page))
         upload_stock_to_supabase(stock_df, snap_date)
 

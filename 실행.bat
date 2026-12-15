@@ -38,6 +38,15 @@ if /i "%~1"=="재고" (
     exit /b
 )
 
+rem 주문 전용 모드: "실행.bat 주문" (작업 스케줄러 08:50 자동 실행용)
+rem  → 주문만 받아 저장·Supabase 업로드. 질문·멈춤 없음. 화주사는 "실행.bat 주문 빙그레"처럼 지정 (기본 목우촌)
+if /i "%~1"=="주문" (
+    set "PYTHONIOENCODING=utf-8"
+    echo ===== %date% %time% >> "주문_자동실행.log"
+    %PY% oms_sync.py --orders-only %~2 >> "주문_자동실행.log" 2>&1
+    exit /b
+)
+
 rem 화주사 (그냥 Enter = 목우촌)
 set "SHIPPER="
 set /p "SHIPPER=화주사 이름 (그냥 Enter = 목우촌): "
