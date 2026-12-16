@@ -33,6 +33,7 @@ rem 재고 전용 모드: "실행.bat 재고" (작업 스케줄러 17:20 자동 
 rem  → 로케이션재고만 받아 Supabase에 올림. 화주사 질문·마지막 멈춤 없음. 화주사는 "실행.bat 재고 빙그레"처럼 지정 (기본 목우촌)
 if /i "%~1"=="재고" (
     set "PYTHONIOENCODING=utf-8"
+    set "PYTHONUNBUFFERED=1"
     echo ===== %date% %time% >> "재고_자동실행.log"
     %PY% oms_sync.py --stock-only %~2 >> "재고_자동실행.log" 2>&1
     exit /b
@@ -42,6 +43,7 @@ rem 주문 전용 모드: "실행.bat 주문" (작업 스케줄러 08:50 자동 
 rem  → 주문만 받아 저장·Supabase 업로드. 질문·멈춤 없음. 화주사는 "실행.bat 주문 빙그레"처럼 지정 (기본 목우촌)
 if /i "%~1"=="주문" (
     set "PYTHONIOENCODING=utf-8"
+    set "PYTHONUNBUFFERED=1"
     echo ===== %date% %time% >> "주문_자동실행.log"
     %PY% oms_sync.py --orders-only %~2 >> "주문_자동실행.log" 2>&1
     exit /b

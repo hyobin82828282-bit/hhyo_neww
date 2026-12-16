@@ -138,10 +138,16 @@ def start_chrome():
     chrome = next((c for c in CHROME_PATHS if os.path.exists(c)), None)
     if not chrome:
         raise RuntimeError("chrome.exe를 찾지 못함. CHROME_PATHS에 크롬 경로 추가 필요")
+    # 자동 실행(창 숨김/최소화)에서 시작돼도 크롬 창은 항상 보이게 (안 보이면 보안 확인이 멈춤)
+    si = None
+    if os.name == "nt":
+        si = subprocess.STARTUPINFO()
+        si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+        si.wShowWindow = 1  # SW_SHOWNORMAL
     subprocess.Popen([
         chrome, f"--remote-debugging-port={CDP_PORT}", f"--user-data-dir={PROFILE_DIR}",
         "--no-first-run", "--no-default-browser-check", MAIN_URL,
-    ])
+    ], startupinfo=si)
     time.sleep(3)
 
 
