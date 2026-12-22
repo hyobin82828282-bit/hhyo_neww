@@ -1377,7 +1377,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     var gi={}, gn=0;
     if(!list.length){ var tr=document.createElement("tr"), td=cell(rows.length?"조건에 맞는 클레임이 없어요":"아직 등록된 클레임이 없어요. 위의 + 클레임 추가로 첫 건을 입력해 보세요.","empty"); td.colSpan=24; tr.appendChild(td); tb.appendChild(tr); }
     list.forEach(function(r){
-      var d=r.data, f=fees(d), tr=document.createElement("tr"); tr.className="row"+(d.days!=null&&d.days>14?" dim":""); tr.tabIndex=0;
+      var d=r.data, f=fees(d), tr=document.createElement("tr"); tr.className="row"+(d.days!=null&&d.days>14?" dim":""); tr.tabIndex=0; tr.dataset.id=r.id;
       if(d.waybill && wc[d.waybill]>1){ if(gi[d.waybill]==null) gi[d.waybill]=gn++; var k=gi[d.waybill]%DUPC.length; tr.style.boxShadow="inset 4px 0 0 "+DUPC[k]; tr.style.background=DUPBG[k]; }
       tr.appendChild(cell(d.days==null?"":d.days,"num")); tr.appendChild(cell(d.mall)); tr.appendChild(cell(md(d.recv))); tr.appendChild(cell(md(d.ship)));
       tr.appendChild(cell(d.waybill)); tr.appendChild(cell(d.name));
@@ -4123,7 +4123,8 @@ th{font-size:11px;font-weight:500;background:transparent}
     var noPrice=[]; cg.forEach(function(g){ g.rows.forEach(function(r){ var d=r.data; if(d.reason!=="누락" && !(num(d.price)>0)) noPrice.push((d.waybill||"송장 없음")+" "+(d.reason||"사유 없음")); }); });
     if(noPrice.length) warn.push("클레임 제품가가 비어 있어요 (누락 외에는 제품가 변상 필요) "+noPrice.length+"건: "+noPrice.slice(0,10).join(", ")+(noPrice.length>10?" 외 "+(noPrice.length-10)+"건":"")+" · 클레임 관리에서 제품가를 넣어 주세요.");
     var mis=cg.reduce(function(a,g){ return a+g.mis; },0); if(mis) warn.push("누락 제품가 "+won(mis)+"은 빼고 넣어요.");
-    var over=rows.filter(function(r){ return String(r.data.recv||"").slice(0,7)===mon && !inMagang(r.data) && mok(r.data.shipper); }).length; if(over) warn.push("접수기간 14일이 지난 클레임 "+over+"건은 빼요.");
+    var overR=rows.filter(function(r){ return String(r.data.recv||"").slice(0,7)===mon && !inMagang(r.data) && mok(r.data.shipper); });
+    if(overR.length) warn.push({t:"접수기간 14일이 지난 클레임 "+overR.length+"건은 빼요: "+overR.slice(0,5).map(function(r){ var d=r.data; return (d.waybill||"송장 없음")+" "+(d.name||"")+" (출고 "+mmdd(d.ship)+" → 접수 "+mmdd(d.recv)+", "+d.days+"일)"; }).join(", ")+(overR.length>5?" 외 "+(overR.length-5)+"건":""), claims:overR.map(function(r){ return r.id; }), mon:mon});
     $("clK1").textContent=cars.length+"건"; $("clK2").textContent=won(ct); $("clK3").textContent=cg.length+"건"; $("clK4").textContent=won(cg.reduce(function(a,g){ return a+g.total; },0));
     // 출고 자료 빠진 날짜 · 박스정리표 건수 · 제주도서 고객사 표기
     var ymK=mon.replace("-",""), dimM=new Date(+mon.slice(0,4),+mon.slice(5,7),0).getDate(), lastD=mon===thisMonth()?new Date().getDate()-1:mon<thisMonth()?dimM:0;
@@ -4163,6 +4164,13 @@ th{font-size:11px;font-weight:500;background:transparent}
     if(w&&typeof w==="object"&&w.car) return function(){
       show("out-car"); if($("carMonth")) $("carMonth").value=String(w.date||"").slice(0,7); if($("carShipper")) $("carShipper").value=""; if($("carClosed")) $("carClosed").value="";
       renderCar(); setTimeout(function(){ clFlash(document.querySelector('#carBody tr[data-id="'+w.car+'"]')); }, 60);
+    };
+    if(w&&typeof w==="object"&&w.claims) return function(){
+      show("claims"); var t=document.querySelector('#claimTabs [data-ct="list"]'); if(t) t.click();
+      ["fShipper","fType","fReason"].forEach(function(k){ if($(k)) $(k).value=""; });
+      if($("fMonth")) $("fMonth").value=w.mon||""; var f=$("fText"); if(f) f.value="";
+      if($("fMonth")) $("fMonth").dispatchEvent(new Event("change")); if(f) f.dispatchEvent(new Event("input"));
+      setTimeout(function(){ var els=w.claims.map(function(id){ return document.querySelector('#tbody tr.row[data-id="'+id+'"]'); }).filter(Boolean); clFlash(els[0]); els.slice(1).forEach(function(el){ el.classList.add("flashRow"); setTimeout(function(){ el.classList.remove("flashRow"); },2200); }); }, 80);
     };
     w=String((w&&w.t)||w||"");
     if(/^누락 제품가 .*빼고 넣어요/.test(w)) return null;
