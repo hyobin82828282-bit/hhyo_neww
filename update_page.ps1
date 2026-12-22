@@ -21,6 +21,13 @@ if ($t -notmatch 'supabase-db\.js') {
   $i = $t.IndexOf('</title>') + 8
   $t = $t.Insert($i, $tags)
 }
+# 앱 이름(ourbox)·아이콘: docs\manifest.webmanifest, docs\icons 를 씀
+$t = ([regex]'<title>[^<]*</title>').Replace($t, '<title>ourbox</title>', 1)
+if ($t -notmatch 'manifest\.webmanifest') {
+  $icon = "`n<link rel=""manifest"" href=""manifest.webmanifest"">`n<link rel=""icon"" href=""icons/favicon.svg"" type=""image/svg+xml"">`n<link rel=""icon"" href=""icons/favicon-32.png"" sizes=""32x32"" type=""image/png"">`n<link rel=""apple-touch-icon"" href=""icons/apple-touch-icon.png"">"
+  $i = $t.IndexOf('</title>') + 8
+  $t = $t.Insert($i, $icon)
+}
 $dst = Join-Path $PSScriptRoot "docs\index.html"
 [IO.File]::WriteAllText($dst, $t, (New-Object Text.UTF8Encoding $false))
 
