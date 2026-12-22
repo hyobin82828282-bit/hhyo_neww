@@ -215,6 +215,9 @@
         if (a.fields && a.fields.length) p.push("fields=" + enc([].concat(a.fields).map(function (f) { return f.replace(/\./g, "/"); }).join(",")));
         return gFetch("GET", SH + enc(a.spreadsheetId) + (p.length ? "?" + p.join("&") : ""));
       },
+      get_values: function (a) { // 행사 일정 달력: 공유 시트 탭 읽기
+        return gFetch("GET", SH + enc(a.spreadsheetId) + "/values/" + enc(a.range));
+      },
       update_values: function (a) {
         return gFetch("PUT", SH + enc(a.spreadsheetId) + "/values/" + enc(a.range) + "?valueInputOption=USER_ENTERED",
           { range: a.range, values: a.values });
