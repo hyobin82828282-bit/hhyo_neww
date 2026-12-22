@@ -1,0 +1,22 @@
+// node tests/claim-over14.check.js — 물류비 마감 '접수기간 14일 지난 클레임' 고치러 가기가 그 건으로 가는지 점검
+const assert = require("assert"), fs = require("fs"), path = require("path");
+const html = fs.readFileSync(path.join(__dirname, "../docs/index.html"), "utf8");
+const grab = name => { const i = html.indexOf("function " + name + "("); assert(i >= 0, name); let d = 0, j = html.indexOf("{", i);
+  for (; j < html.length; j++) { if (html[j] === "{") d++; else if (html[j] === "}" && --d === 0) break; } return html.slice(i, j + 1); };
+const el = { fMonth: { value: "" }, fText: { value: "x" }, fShipper: { value: "a" }, fType: { value: "b" }, fReason: { value: "c" } };
+const flashed = [], shown = [];
+global.$ = id => el[id] ? Object.assign(el[id], { dispatchEvent() {} }) : null;
+global.Event = function () {};
+global.show = s => shown.push(s);
+global.setTimeout = f => f();
+const rowEl = id => ({ id, classList: { add() {}, remove() {} } });
+global.document = { querySelector: q => { const m = q.match(/data-id="([^"]+)"/); return m ? rowEl(m[1]) : null; } };
+eval(["clWarnGo", "clTplRef"].map(grab).join(";") + ";global.clWarnGo=clWarnGo;");
+global.clFlash = e => flashed.push(e && e.id);
+assert(/tr\.className="row"\+\(d\.days!=null&&d\.days>14\?" dim":""\); tr\.tabIndex=0; tr\.dataset\.id=r\.id;/.test(html), "목록 행에 id 표시");
+const go = clWarnGo({ t: "접수기간 14일이 지난 클레임 1건은 빼요: 302056365964 장주희 (출고 11/11 → 접수 12/01, 20일)", claims: ["c20"], mon: "2026-12" });
+assert(go); go();
+assert.deepEqual(shown, ["claims"]);
+assert.equal(el.fMonth.value, "2026-12"); assert.equal(el.fText.value, ""); assert.equal(el.fShipper.value, "");
+assert.deepEqual(flashed, ["c20"], "14일 지난 그 건으로 커서가 가야 해요");
+console.log("over14 ok");
