@@ -1,0 +1,766 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>오산센터 전체 행사일정</title>
+<script>try{if(window.parent!==window&&window.parent.claude){Object.defineProperty(window,"claude",{value:window.parent.claude,configurable:true,writable:true})}}catch(e){}</script>
+<style>body.inframe{background:transparent}body.inframe .wrap{padding-left:0;padding-right:0;padding-top:0;max-width:none}</style>
+<meta name="claude:search" content="오산센터 월간 행사 출고 달력. 행사 내용을 붙여넣으면 날짜 칸에 주간·도착 칩으로 나뉘어 들어가고 하루 합계와 주별 특이사항이 자동으로 붙습니다. 흰 카드 위 깔끔한 월간 캘린더 모양이며 카톡 공유용 캡처 모드가 있습니다.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Noto+Sans+KR:wght@400;500;600;700&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+/* Layout: 깔끔한 월간 달력. 연회색 바탕 위 흰 카드, 7칸 그리드, 날짜 칸 안에 주간(보라)·도착(분홍) 칩과 하루 합계,
+   주마다 아래에 특이사항 띠. 캡처 결과가 늘 같도록 밝은 단일 테마. */
+:root{
+  --bg:#F4F5F7; --card:#FFFFFF; --ink:#16181D; --muted:#9298A3; --line:#ECEDF0; --soft:#F8F9FA;
+  --accent:#16181D; --gen-soft:#FFF2E2; --gen-ink:#8A4510; --gen-dot:#F08A24; --arr-dot:#13A196; --accent-soft:#F1F2F4; --accent-ink:#2B2F38;
+  --arr-soft:#E2F5F3; --arr-ink:#0E5C55; --total:#16181D;
+  --sun:#D9474B; --sat:#2F6FD6; --ok:#1F9D63; --focus:#2F6FD6;
+  --num:"Outfit","Noto Sans KR",system-ui,sans-serif;
+  --body:"Noto Sans KR","Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1680px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible,textarea:focus-visible,input:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+
+/* 도구 줄 */
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--card);border-radius:16px;padding:10px 14px;box-shadow:0 1px 2px rgba(30,30,60,.04)}
+.bar .m{font-family:var(--num);font-weight:600;font-size:22px;min-width:5em;text-align:center;letter-spacing:-.01em}
+.round{border:0;background:transparent;color:var(--ink);border-radius:10px;width:34px;height:34px;font-size:15px}
+.round:hover{background:var(--accent-soft)}
+.pill{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 14px;font-size:13px;font-weight:500}
+.pill:hover{border-color:#D3D5E1}
+.pill.on{background:var(--accent);color:#fff;border-color:var(--accent)}
+.btn{border:0;border-radius:10px;padding:8px 14px;background:var(--accent);color:#fff;font-weight:600;font-size:13px}
+.btn.alt{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+.ghost{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 12px;font-size:13px}
+.spacer{flex:1}
+.sum{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
+.sum b{color:var(--ink);font-family:var(--num);font-weight:600;font-variant-numeric:tabular-nums;font-size:15px}
+
+/* 입력 */
+.in{background:var(--card);border-radius:16px;padding:16px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px;box-shadow:0 1px 2px rgba(30,30,60,.04)}
+.in h2{font-weight:700;font-size:15px;margin:0 0 8px}
+.in textarea{width:100%;min-height:140px;resize:vertical;border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:var(--soft);color:var(--ink);font:13px/1.55 var(--body)}
+.ctl{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:10px;font-size:13px}
+.ctl input[type=date]{border:1px solid var(--line);border-radius:10px;padding:6px 10px;background:var(--soft);color:var(--ink);font:inherit}
+.ctl label{display:flex;gap:6px;align-items:center}
+.help{font-size:12px;color:var(--muted);margin:10px 0 0;padding-left:16px}
+.prev{border:1px solid var(--line);border-radius:12px;padding:8px 10px;max-height:236px;overflow:auto;font-size:12.5px;min-width:0;background:var(--soft)}
+.prev .empty{color:var(--muted);padding:6px}
+.prev .row{display:grid;grid-template-columns:62px auto minmax(0,1fr) auto;gap:6px;align-items:baseline;padding:4px 0;border-bottom:1px solid var(--line)}
+.prev .row:last-child{border-bottom:0}
+.prev .row.dup{opacity:.45}
+.prev .d,.prev .c{color:var(--muted);font-variant-numeric:tabular-nums}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:6px;padding:0 6px;line-height:18px;white-space:nowrap}
+.tag.일반{background:var(--gen-soft);color:var(--gen-ink)}
+.tag.도착{background:var(--arr-soft);color:var(--arr-ink)}
+.status{font-size:12.5px;color:var(--muted);min-height:1.2em}
+.status.ok{color:var(--ok)}
+
+/* 달력 (캡처 영역) */
+.scroll{overflow:auto;max-height:calc(100vh - 24px);border-radius:18px;background:var(--card);box-shadow:0 1px 2px rgba(30,30,60,.05),0 12px 32px -18px rgba(30,30,60,.18)}
+@media (min-width:900px){ .scroll{overflow:visible;max-height:none} }
+.cap .scroll{overflow:visible;max-height:none}
+#tail{height:0}
+.cap #tail{height:calc(100vh - 140px)}
+@media (min-width:900px){#tail{height:calc(100vh - 140px)}}
+.sheet{min-width:1100px;background:#fff;color:var(--ink);border-radius:18px}
+.title{display:flex;align-items:center;gap:18px;padding:18px 22px 14px}
+.title h1{font-family:var(--num);font-weight:700;font-size:26px;margin:0;line-height:1.15;letter-spacing:-.02em}
+.title .note{font-size:13px;color:var(--muted);margin-top:3px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.legend{display:inline-flex;gap:6px;align-items:center}
+.legend i{width:8px;height:8px;border-radius:50%;display:inline-block}
+.legend .g{background:var(--gen-dot)}
+.legend .a{background:var(--arr-dot)}
+.title .tsum{font-size:13px;color:var(--muted);display:flex;gap:12px}
+
+.grid7{display:grid;grid-template-columns:repeat(7,minmax(0,1fr))}
+.dowrow{position:sticky;top:0;z-index:4;background:#fff;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+@media (min-width:900px){ .dowrow{top:env(safe-area-inset-top,0px)} }
+.cap .dowrow{top:env(safe-area-inset-top,0px)}
+.dowrow div{color:var(--muted);font-weight:500;font-size:13px;padding:9px 0;text-align:center}
+.dowrow div:first-child{color:var(--sun)} .dowrow div:last-child{color:var(--sat)}
+.shot .dowrow{position:static}
+
+.week{border-bottom:1px solid var(--line)}
+.week.off{display:none}
+.day{border-right:1px solid var(--line);min-width:0;padding:8px 8px 10px;display:flex;flex-direction:column;gap:6px;min-height:118px;cursor:pointer}
+.day:last-child{border-right:0}
+.day.sel{box-shadow:inset 0 0 0 2px var(--accent)}
+.cap .day.sel,.shot .day.sel{box-shadow:none}
+.day.out{background:var(--soft);cursor:default}
+.dh{display:flex;align-items:center;gap:6px;justify-content:center;position:relative;min-height:28px}
+.dh .n{font-family:var(--num);font-weight:600;font-size:17px;min-width:28px;height:28px;line-height:28px;text-align:center;border-radius:9px}
+.dh .wdn{font-size:11.5px;color:var(--muted)}
+.day.sun .n,.day.hol .n{color:var(--sun)} .day.sat .n{color:var(--sat)}
+.day.out .n{color:#C3C5D3}
+.dh .n.today{background:var(--accent);color:#fff!important}
+.dh .hn{font-size:11px;color:var(--sun);font-weight:500}
+.day.out img{width:100%;flex:1;min-height:70px;max-height:150px;object-fit:cover;object-position:center 25%;border-radius:12px;display:block;opacity:.92}
+
+.sec{display:flex;flex-direction:column;gap:3px}
+.sl{font-size:11.5px;font-weight:700;display:flex;justify-content:space-between;align-items:center;padding:0 2px}
+.sl span{display:inline-flex;align-items:center;gap:5px}
+.sl span::before{content:"";width:7px;height:7px;border-radius:50%}
+.sec.gen .sl{color:var(--gen-ink)} .sec.gen .sl span::before{background:var(--gen-dot)}
+.sec.arr .sl{color:var(--arr-ink)} .sec.arr .sl span::before{background:var(--arr-dot)}
+.sec+.sec{border-top:1px solid var(--line);padding-top:7px;margin-top:2px}
+.sl b{font-family:var(--num);font-weight:600;font-variant-numeric:tabular-nums}
+.ents{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.ent{font-size:13px;line-height:1.42;overflow-wrap:anywhere;display:flex;gap:4px;align-items:flex-start;border-radius:8px;padding:4px 7px}
+.sec.gen .ent{background:var(--gen-soft);color:var(--gen-ink)}
+.sec.arr .ent{background:var(--arr-soft);color:var(--arr-ink)}
+.ent .t{min-width:0}
+.ent .t b{font-weight:700}
+.ent .acts{display:none;gap:3px;margin-left:auto;flex-shrink:0}
+.ent:hover .acts,.ent:focus-within .acts{display:flex}
+@media (hover:none){.ent .acts{display:flex}}
+.acts button{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:10.5px;padding:0 5px;line-height:17px;color:var(--ink)}
+.tot{margin-top:auto;display:flex;justify-content:space-between;align-items:baseline;border-top:1px dashed var(--line);padding:6px 2px 0}
+.tot span{font-size:11.5px;color:var(--muted);font-weight:500}
+.tot b{font-family:var(--num);font-weight:700;font-size:19px;color:var(--total);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+
+/* 특이사항 띠 */
+.noterow{display:grid;grid-template-columns:96px minmax(0,1fr);background:#FAFAFD;border-top:1px solid var(--line)}
+.noterow .nl{font-size:12.5px;font-weight:700;color:var(--ink);padding:10px 0 10px 16px}
+.notec{padding:9px 16px 10px 4px;cursor:default}
+.notes{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.notes li{font-size:13.5px;line-height:1.5;display:flex;gap:6px;align-items:flex-start}
+.notes li .x{border:1px solid var(--line);background:#fff;border-radius:6px;font-size:10.5px;padding:0 6px;line-height:17px;margin-left:4px;flex-shrink:0}
+.notes li.memo{color:var(--arr-ink)}
+.notec textarea{width:100%;min-height:44px;margin-top:6px;border:1px dashed #D3D5E1;border-radius:10px;padding:6px 10px;font:13px/1.5 var(--body);background:#fff;color:var(--ink);resize:vertical}
+.notec .restore{border:0;background:none;color:var(--muted);font-size:12px;text-decoration:underline;padding:0;margin-top:4px}
+.cap .notec textarea,.cap .notes .x,.cap .notec .restore,.shot .notec textarea,.shot .notes .x,.shot .notec .restore{display:none!important}
+
+.wtools{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--muted);padding:6px 14px;background:var(--soft);border-bottom:1px solid var(--line)}
+.wtools b{color:var(--ink);font-family:var(--num)}
+.wtools button{border:1px solid var(--line);background:#fff;border-radius:8px;padding:2px 10px;font-size:12px;color:var(--muted)}
+.cap .wtools,.cap .acts,.shot .wtools,.shot .acts{display:none!important}
+.cap .in{display:none}
+.wsel{display:none;gap:6px;flex-wrap:wrap;align-items:center;font-size:13px;color:var(--muted)}
+.cap .wsel{display:flex}
+.empty-note{padding:12px 18px;color:var(--muted);font-size:13px;border-bottom:1px solid var(--line)}
+@media (max-width:980px){.in{grid-template-columns:minmax(0,1fr)}}
+</style>
+
+<div class="wrap" id="app">
+  <div class="bar">
+    <button class="round" id="prevM" aria-label="이전 달">‹</button>
+    <div class="m" id="mLabel">2026.10</div>
+    <button class="round" id="nextM" aria-label="다음 달">›</button>
+    <button class="pill" id="todayBtn">이번 달</button>
+    <div class="sum" id="mSum"></div>
+    <div class="spacer"></div>
+    <button class="pill" id="sheetBtn" title="오산센터 행사일정 공유 시트에서 이 달 달력 내용을 읽어 와요 (시트에는 쓰지 않아요)">시트에서 불러오기</button>
+    <button class="pill" id="capBtn">캡처 모드</button>
+    <button class="btn alt" id="copyImg">이미지 복사</button>
+    <button class="btn" id="saveImg">이미지 저장</button>
+  </div>
+  <div class="wsel" id="wsel"></div>
+
+  <section class="in" aria-label="행사 붙여넣기">
+    <div>
+      <h2>붙여넣기</h2>
+      <textarea id="paste" placeholder="구글시트 날짜줄 + 내용칸을 그대로 복사해서 붙여넣기&#10;&#10;또는 줄로:&#10;10/19&#10;[일반] 헥토 : 2,500건&#10;[도착] 목우촌 : 일 3,000건 / 네이버 / ~10/25(일)"></textarea>
+      <div class="ctl">
+        <label for="baseDate">출고일</label><input type="date" id="baseDate">
+        <label><input type="checkbox" id="expand"> ~종료일까지 매일 넣기</label>
+        <button class="btn" id="addBtn" disabled>캘린더에 넣기</button>
+        <button class="ghost" id="clearBtn">지우기</button>
+      </div>
+      <ul class="help">
+        <li>[도착]·[스타] → 도착 줄, [일반]·[직택배] 등 → 주간 줄. 태그가 없으면 네이버·N배송·스타배송만 도착, 나머지는 주간.</li>
+        <li>건수는 "500~800건"이면 큰 값, "미정"이면 0으로 더해요. 같은 날 같은 줄은 한 번만 들어가요.</li>
+        <li>달력 날짜를 누르면 그 날짜가 출고일로 잡혀요. 줄에 마우스를 올리면 구분 바꾸기·삭제 버튼이 나와요.</li>
+      </ul>
+    </div>
+    <div style="min-width:0;display:flex;flex-direction:column;gap:6px">
+      <h2>들어갈 내용</h2>
+      <div class="prev" id="preview"><div class="empty">붙여넣으면 날짜·구분·건수가 여기 미리 보여요.</div></div>
+      <div class="status" id="status"></div>
+    </div>
+  </section>
+
+  <div class="scroll">
+    <div class="sheet" id="sheet">
+      <div class="title">
+        <div>
+          <h1 id="sheetTitle">오산센터 26.10월 행사일정</h1>
+          <div class="note"><span>출고일자 기준</span><span class="legend"><i class="g"></i>주간</span><span class="legend"><i class="a"></i>도착</span></div>
+        </div>
+        <div class="tsum" id="tSum"></div>
+        
+      </div>
+      <div class="grid7 dowrow"><div>일요일</div><div>월요일</div><div>화요일</div><div>수요일</div><div>목요일</div><div>금요일</div><div>토요일</div></div>
+      <div id="weeks"></div>
+    </div>
+  </div>
+  <div id="tail" aria-hidden="true"></div>
+</div>
+
+<script>
+/* 오산센터 행사 캘린더 — 붙여넣기 파서 (페이지와 스킬이 같은 코드를 씀) */
+var PromoParser = (function () {
+  var ARRIVE_KW = /네이버|n\s*배송|스타\s*배송|넾다|naver/i;
+  var ARRIVE_TAGS = /^(도착|도착보장|스타|스타배송|n배송|네이버)$/i;
+
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function ymd(d) { return d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()); }
+  function parseYmd(s) { var p = s.split("-"); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(s, n) { var d = parseYmd(s); d.setDate(d.getDate() + n); return ymd(d); }
+
+  function norm(s) { return s.replace(/\s+/g, "").replace(/[·•▶►]/g, "").toLowerCase(); }
+  function hash(s) { var h = 5381; for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0; return h.toString(36); }
+  function entryId(date, text) { return "e" + date.replace(/-/g, "") + "-" + hash(norm(text)); }
+
+  /* "1,500건" "500~800건" "약 1,000건" "일 3,000건" "일별 400건" → 큰 값. 미정이면 0 */
+  function countOf(text) {
+    var m = text.match(/([\d,]+)\s*(?:~\s*([\d,]+))?\s*건/);
+    if (!m) return 0;
+    var a = parseInt(m[1].replace(/,/g, ""), 10) || 0;
+    var b = m[2] ? parseInt(m[2].replace(/,/g, ""), 10) || 0 : 0;
+    return Math.max(a, b);
+  }
+
+  /* [태그] 를 떼고 일반/도착 구분 */
+  function classify(raw) {
+    var t = raw.replace(/^[\s▶►•·▪\-]+/, "").trim();
+    var tag = "", m = t.match(/^\[([^\]]{1,12})\]\s*/);
+    if (m) { tag = m[1].trim(); t = t.slice(m[0].length).trim(); }
+    var group;
+    if (tag) group = ARRIVE_TAGS.test(tag.replace(/\s/g, "")) ? "도착" : "일반";
+    else group = ARRIVE_KW.test(t) ? "도착" : "일반";
+    if (!tag) tag = group;
+    return { tag: tag, group: group, text: t };
+  }
+
+  /* "~26일(월)" "~10/25(일)" "~11(화)" → 종료일 (시작일 기준 같은/다음 달) */
+  function endDateOf(text, start) {
+    var s = parseYmd(start), m;
+    if ((m = text.match(/~\s*(\d{1,2})\s*[\/.]\s*(\d{1,2})/))) {
+      var d = new Date(s.getFullYear(), +m[1] - 1, +m[2]);
+      if (d < s && s.getMonth() === 11 && +m[1] <= 2) d.setFullYear(d.getFullYear() + 1);
+      return d < s ? null : ymd(d);
+    }
+    if ((m = text.match(/~\s*(\d{1,2})\s*(?:일|\(|$|\s|_)/))) {
+      var day = +m[1], e = new Date(s.getFullYear(), s.getMonth(), day);
+      if (day < s.getDate()) e = new Date(s.getFullYear(), s.getMonth() + 1, day);
+      return ymd(e);
+    }
+    return null;
+  }
+
+  /* 날짜 줄: "10/6" "6일" "10월 6일" "10/6(화)" */
+  function dateLine(line, base) {
+    var m = line.trim().match(/^(?:(\d{1,2})\s*(?:\/|\.|월)\s*)?(\d{1,2})\s*일?\s*(?:\([^)]*\))?\s*[:：]?$/);
+    if (!m) return null;
+    var b = parseYmd(base), mon = m[1] ? +m[1] - 1 : b.getMonth(), day = +m[2];
+    if (day < 1 || day > 31 || mon > 11) return null;
+    var y = b.getFullYear();
+    if (m[1] && mon < b.getMonth() - 6) y++;
+    return ymd(new Date(y, mon, day));
+  }
+
+  function isEntryStart(line) {
+    var t = line.replace(/^[\s▶►•·▪\-]+/, "");
+    return /^\[[^\]]{1,12}\]/.test(t) || /^[^:\[\]]{1,30}\s*[:：]\s*\S/.test(t);
+  }
+
+  /* 구글시트에서 복사한 탭 구분 텍스트 → 행·칸 */
+  function parseTsv(text) {
+    var rows = [], row = [], cell = "", q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) {
+        if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+        else if (c === '"') q = false;
+        else cell += c;
+      } else if (c === '"' && cell === "") q = true;
+      else if (c === "\t") { row.push(cell); cell = ""; }
+      else if (c === "\n") { row.push(cell); rows.push(row); row = []; cell = ""; }
+      else cell += c;
+    }
+    row.push(cell); rows.push(row);
+    return rows;
+  }
+
+  function linesToEntries(lines, date) {
+    var out = [];
+    lines.forEach(function (ln) {
+      var line = ln.trim();
+      if (!line || /^행사\s*토탈|^=|^[\d,]+\s*건$|^메모/.test(line)) return;
+      if (/^▶{2,}|^▶\s*(주간|도착|일반)\s*$/.test(line)) return; /* ▶▶▶주간 같은 머리말 */
+      if (out.length && !isEntryStart(line)) { out[out.length - 1].raw += " " + line; return; }
+      out.push({ date: date, raw: line });
+    });
+    return out;
+  }
+
+  /* 메인: 텍스트 + 기본 출고일 → 항목 목록 */
+  function parse(text, baseDate, opts) {
+    opts = opts || {};
+    text = String(text || "").replace(/\r/g, "");
+    var items = [];
+    if (text.indexOf("\t") >= 0) {
+      var rows = parseTsv(text), colDates = null;
+      rows.forEach(function (cells) {
+        var nums = cells.map(function (c) { return c.trim(); });
+        var nonEmpty = nums.filter(Boolean);
+        if (nonEmpty.length && nonEmpty.every(function (c) { return /^\d{1,2}$/.test(c); })) {
+          var first = nums.findIndex(function (c) { return c; });
+          var d0 = parseYmd(baseDate), startDay = +nums[first];
+          var st = null;
+          [-1, 0, 1].forEach(function (k) {
+            var c = new Date(d0.getFullYear(), d0.getMonth() + k, startDay);
+            if (c.getDate() === startDay && (!st || Math.abs(c - d0) < Math.abs(st - d0))) st = c;
+          });
+          colDates = nums.map(function (c, i) { return c ? ymd(new Date(st.getFullYear(), st.getMonth(), st.getDate() + (i - first))) : null; });
+          return;
+        }
+        cells.forEach(function (c, i) {
+          var d = colDates ? colDates[i] : addDays(baseDate, i);
+          if (!d || !c.trim()) return;
+          items = items.concat(linesToEntries(c.split("\n"), d));
+        });
+      });
+    } else {
+      var cur = baseDate, buf = [];
+      var flush = function () { items = items.concat(linesToEntries(buf, cur)); buf = []; };
+      text.split("\n").forEach(function (ln) {
+        var d = dateLine(ln, cur);
+        if (d) { flush(); cur = d; } else buf.push(ln);
+      });
+      flush();
+    }
+    var result = [];
+    items.forEach(function (it) {
+      var c = classify(it.raw);
+      if (!c.text) return;
+      var base = { tag: c.tag, group: c.group, text: c.text, count: countOf(c.text) };
+      var dates = [it.date];
+      if (opts.expand) {
+        var end = endDateOf(c.text, it.date);
+        if (end && end > it.date && end <= addDays(it.date, 45)) {
+          for (var d = addDays(it.date, 1); d <= end; d = addDays(d, 1)) {
+            var wd = parseYmd(d).getDay();
+            if (c.group === "도착" || (wd !== 0 && wd !== 6)) dates.push(d);
+          }
+        }
+      }
+      dates.forEach(function (d) {
+        result.push(Object.assign({ id: entryId(d, base.tag + base.text), date: d, month: d.slice(0, 7) }, base));
+      });
+    });
+    var seen = {};
+    return result.filter(function (r) { if (seen[r.id]) return false; seen[r.id] = 1; return true; });
+  }
+
+  return { parse: parse, countOf: countOf, classify: classify, entryId: entryId, ymd: ymd, parseYmd: parseYmd, addDays: addDays };
+})();
+/* 공유 시트 값(2차원 배열) → 날짜 줄 + 그 아래 내용 줄만 붙여넣기 형식으로 */
+PromoParser.sheetText = function (values) {
+  function c(r, i) { return String(((values[r] || [])[i]) == null ? "" : values[r][i]); }
+  function q(s) { return /[\n\t"]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  var out = [], seen = false;
+  for (var r = 0; r < values.length; r++) {
+    var cells = [], nums = 0, ok = true;
+    for (var i = 1; i <= 7; i++) {
+      var t = c(r, i).trim(); cells.push(t);
+      if (!t) continue;
+      if (/^\d{1,2}$/.test(t) && +t >= 1 && +t <= 31) nums++; else { ok = false; break; }
+    }
+    if (!ok || !nums) continue;
+    /* 28 29 30 31 1 2 3 처럼 숫자가 작아지면 앞뒤 달이 섞인 줄: 첫 날짜 줄이면 뒤쪽, 아니면 앞쪽만 이 달 */
+    var keepFrom = 0, keepTo = 7, prev = 0;
+    for (var k = 0; k < 7; k++) {
+      if (!cells[k]) continue;
+      if (prev && +cells[k] < prev) { if (seen) keepTo = k; else keepFrom = k; break; }
+      prev = +cells[k];
+    }
+    seen = true;
+    var keep = function (k) { return k >= keepFrom && k < keepTo; };
+    out.push(cells.map(function (x, k) { return keep(k) ? x : ""; }).join("\t"));
+    var body = [];
+    for (var j = 1; j <= 7; j++) body.push(keep(j - 1) ? q(c(r + 1, j).replace(/\s+$/, "")) : "");
+    out.push(body.join("\t"));
+    r++;
+  }
+  return out.join("\n");
+};
+if (typeof module !== "undefined") module.exports = PromoParser;
+
+(function(){
+  var P = PromoParser, $ = function(id){return document.getElementById(id)};
+  /* 보드(부모 창)로 넘기는 값은 부모 창의 객체로 바꿔서 보냄 */
+  function pj(o){ try{ if(window.parent!==window) return window.parent.JSON.parse(JSON.stringify(o)); }catch(e){} return o; }
+  function po(o){ try{ if(window.parent!==window) return Object.assign(new window.parent.Object(),o); }catch(e){} return o; }
+  function CL(){ try{ if(window.parent!==window&&window.parent.claude&&window.parent.claude.use) return window.parent.claude; }catch(e){} return window.claude; }
+  var HOL = {"2026-01-01":"신정","2026-02-16":"설날","2026-02-17":"설날","2026-02-18":"설날","2026-03-01":"삼일절","2026-03-02":"대체공휴일","2026-05-05":"어린이날","2026-05-24":"부처님오신날","2026-05-25":"대체공휴일","2026-06-03":"지방선거","2026-06-06":"현충일","2026-08-15":"광복절","2026-08-17":"대체공휴일","2026-09-24":"추석","2026-09-25":"추석","2026-09-26":"추석","2026-10-03":"개천절","2026-10-05":"대체공휴일","2026-10-09":"한글날","2026-12-25":"성탄절","2027-01-01":"신정","2027-02-06":"설날","2027-02-07":"설날","2027-02-08":"설날","2027-02-09":"대체공휴일","2027-03-01":"삼일절","2027-05-05":"어린이날","2027-05-13":"부처님오신날","2027-06-06":"현충일","2027-08-15":"광복절","2027-08-16":"대체공휴일","2027-09-14":"추석","2027-09-15":"추석","2027-09-16":"추석","2027-10-03":"개천절","2027-10-04":"대체공휴일","2027-10-09":"한글날","2027-10-11":"대체공휴일","2027-12-25":"성탄절"};
+  var DOW = ["일","월","화","수","목","금","토"];
+  var today = P.ymd(new Date());
+  var view = new Date(); view.setDate(1);
+  var selDate = today;
+  var entries = {}, db = null, mode = "wait", unsub = null, dl = null, notes = {}, unsubN = null;
+  var hiddenWeeks = {};   // 캡처에서 직접 넣고/뺀 주 (시작일 키)
+  var capMode = false;
+  function isHidden(k,empty){ return k in hiddenWeeks ? hiddenWeeks[k] : (capMode && empty); }
+  var LS = "osanPromoCal.v1";
+
+  function fmt(n){return n.toLocaleString("ko-KR")}
+  function mkey(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")}
+  function status(msg, ok){var s=$("status"); s.textContent=msg||""; s.className="status"+(ok?" ok":"")}
+  function el(tag,cls,txt){var e=document.createElement(tag); if(cls)e.className=cls; if(txt!=null)e.textContent=txt; return e}
+
+  /* ---------- 저장소 ---------- */
+  function loadLocal(){try{entries=JSON.parse(localStorage.getItem(LS)||"{}")||{}}catch(e){entries={}} try{notes=JSON.parse(localStorage.getItem(LS+".notes")||"{}")||{}}catch(e){notes={}}}
+  function saveNote(wk,data){ data.week=wk; notes[wk]=data; if(mode!=="db"){ try{localStorage.setItem(LS+".notes",JSON.stringify(notes))}catch(e){} render(); return; } db.doc("ev_notes/"+wk).set(pj(data)).catch(err); }
+  function subscribeNotes(){ if(mode!=="db"||unsubN) return; unsubN=db.collection("ev_notes").onSnapshot(function(snap){ var n={}; snap.docs.forEach(function(d){var v=d.data(); if(v) n[d.id]=v;}); notes=n; if(!(document.activeElement&&document.activeElement.classList.contains("memo-in"))) render(); }, function(){}); }
+  function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(entries))}catch(e){}}
+  function subscribe(){
+    if (mode!=="db") return;
+    if (unsub){unsub(); unsub=null;}
+    var a=new Date(view), c=new Date(view); a.setMonth(a.getMonth()-1); c.setMonth(c.getMonth()+1);
+    unsub = db.collection("ev_entries").where("month","in",pj([mkey(a),mkey(view),mkey(c)])).onSnapshot(function(snap){
+      var next={}; snap.docs.forEach(function(d){var v=d.data(); if(v){v.id=d.id; next[d.id]=v;}});
+      entries=next; render(); updatePreview();
+    }, function(e){ status("저장소 연결 문제: "+(e&&e.message||"다시 열어 주세요")); });
+  }
+  function putMany(items){
+    var now=Date.now();
+    if (mode!=="db"){ items.forEach(function(it,i){entries[it.id]=Object.assign({},it,{seq:now+i})}); saveLocal(); render(); return Promise.resolve(); }
+    var chunks=[]; for(var i=0;i<items.length;i+=10) chunks.push(items.slice(i,i+10));
+    return chunks.reduce(function(p,ch,ci){ return p.then(function(){ return Promise.all(ch.map(function(it,j){
+      var doc=Object.assign({},it,{seq:now+ci*10+j}); delete doc.id; return db.doc("ev_entries/"+it.id).set(pj(doc));
+    }));}); }, Promise.resolve());
+  }
+  function removeOne(id){ if(mode!=="db"){delete entries[id]; saveLocal(); render(); return Promise.resolve();} return db.doc("ev_entries/"+id).delete(); }
+  function flipOne(id){
+    var e=entries[id]; if(!e) return Promise.resolve();
+    var g=e.group==="도착"?"일반":"도착";
+    if (mode!=="db"){ e.group=g; e.tag=g; saveLocal(); render(); return Promise.resolve(); }
+    return db.doc("ev_entries/"+id).update(pj({group:g,tag:g}));
+  }
+  function err(e){ status("저장하지 못했어요: "+(e&&e.code==="not_granted"?"편집 권한이 필요해요":(e&&e.message||"다시 시도해 주세요"))); }
+
+  /* ---------- 달력 ---------- */
+  /* 행사 출고 보드에 등록한 행사 → 달력에 자동 표시 (저장은 안 하고 보여주기만) */
+  function boardItems(){
+    var src=[]; try{ if(window.parent!==window&&window.parent.__boardCalLines) src=window.parent.__boardCalLines()||[]; }catch(e){}
+    var out=[], have={};
+    Object.keys(entries).forEach(function(id){ var e=entries[id]; have[id]=1; have[e.date+"|"+loose(e)]=1; });
+    src.forEach(function(x){
+      P.parse(x.line,x.date,{}).forEach(function(it){
+        if(have[it.id]||have[it.date+"|"+loose(it)]) return;
+        have[it.id]=1; out.push(Object.assign({},it,{virtual:true,seq:9e15}));
+      });
+    });
+    return out;
+  }
+  function loose(e){ var p=String(e.text).split("/"); var who=(p[0].split(/[:：]/)[0]||"").replace(/\s+/g,""); var ch=(p[1]||"").replace(/\s+/g,""); return who+"|"+ch; }
+  function byDate(){
+    var m={};
+    Object.keys(entries).forEach(function(id){var e=entries[id]; (m[e.date]=m[e.date]||[]).push(Object.assign({id:id},e));});
+    boardItems().forEach(function(e){ (m[e.date]=m[e.date]||[]).push(e); });
+    Object.keys(m).forEach(function(k){m[k].sort(function(a,b){return (a.seq||0)-(b.seq||0)})});
+    return m;
+  }
+  function sums(list){var g=0,a=0;(list||[]).forEach(function(e){if(e.group==="도착")a+=e.count||0;else g+=e.count||0});return {g:g,a:a,t:g+a}}
+  /* 칸에 보이는 글자: [일반]/[도착]은 줄 자체가 구분하므로 빼고, [스타]·[직택배] 같은 태그는 남김 */
+  function shown(e){ return (e.tag===e.group||e.tag==="도착보장")? e.text : "["+e.tag+"] "+e.text; }
+  function lineOf(e){return "["+e.tag+"] "+e.text}
+
+  function weekStarts(){
+    var y=view.getFullYear(), mo=view.getMonth(), d=new Date(y,mo,1); d.setDate(1-d.getDay());
+    var last=new Date(y,mo+1,0), out=[];
+    while (d<=last){ out.push(new Date(d)); d.setDate(d.getDate()+7); }
+    return out;
+  }
+
+  /* ---------- 특이사항 자동 멘트 ---------- */
+  function shipperOf(e){ var m=e.text.match(/^([^:\d\[]+?)\s*(?::|\d)/); return (m?m[1]:e.text.split(/\s/)[0]).trim(); }
+  function nk(t){ return t.replace(/\s+/g,""); }
+  function md(ds){ var d=P.parseYmd(ds); return (d.getMonth()+1)+"/"+d.getDate()+"("+DOW[d.getDay()]+")"; }
+  function autoNotes(dates,map){
+    var out=[], tot={}, wTot=0, days=dates.map(P.ymd);
+    days.forEach(function(ds){ tot[ds]=sums(map[ds]).t; wTot+=tot[ds]; });
+    if (!wTot && !days.some(function(ds){return (map[ds]||[]).length})) return out;
+    // 1. 대량 출고일
+    var heavy=days.filter(function(ds){return tot[ds]>=8000}).sort(function(a,b){return tot[b]-tot[a]});
+    if (!heavy.length){ var top=days.slice().sort(function(a,b){return tot[b]-tot[a]})[0]; if (tot[top]>=3000 && tot[top]>=wTot/7*1.6) heavy=[top]; }
+    if (heavy.length) out.push({k:"peak",t:heavy.slice(0,3).map(function(ds){return md(ds)+" "+fmt(tot[ds])+"건"}).join(" · ")+(heavy.length===1?" 이번 주 최다":" 대량 출고")+" — 인원·부자재 사전 준비 필요"});
+    // 2. 화주사 집중
+    var sh={};
+    days.forEach(function(ds){ (map[ds]||[]).forEach(function(e){ var k=shipperOf(e), o=sh[k]=sh[k]||{n:k,ev:{},q:0}; o.ev[nk(e.text)]=1; o.q+=e.count||0; }); });
+    Object.keys(sh).map(function(k){var o=sh[k]; o.c=Object.keys(o.ev).length; return o;})
+      .filter(function(o){ return o.c>=3 || (wTot && o.q>=wTot*0.25 && o.q>=3000); })
+      .sort(function(a,b){return b.q-a.q}).slice(0,2)
+      .forEach(function(o){ out.push({k:"ship:"+o.n,t:o.n+" 행사 일정 많음 — "+o.c+"건, 주간 "+fmt(o.q)+"건 · 선작업 확인필요!"}); });
+    // 3. 매일 나가는 도착 행사
+    var lg={};
+    days.forEach(function(ds){ (map[ds]||[]).forEach(function(e){ if(e.group!=="도착") return; var k=nk(e.text); (lg[k]=lg[k]||{e:e,d:[]}).d.push(ds); }); });
+    Object.keys(lg).map(function(k){return lg[k]}).filter(function(o){return o.d.length>=3}).sort(function(a,b){return b.d.length-a.d.length||(b.e.count-a.e.count)}).slice(0,3).forEach(function(o){
+      var parts=o.e.text.split(" / ").map(function(x){return x.trim()}), endm=o.e.text.match(/~\s*(\S+)/);
+      var name=shipperOf(o.e), qty=(parts[0].split(/[:：]/)[1]||"").trim(), ch=(parts[1]&&parts[1].length<=10&&!/~/.test(parts[1]))?parts[1]+" ":"";
+      out.push({k:"long:"+nk(name+ch+qty),t:name+" "+ch+qty+" 매일 출고 ("+md(o.d[0])+"~"+md(o.d[o.d.length-1])+(endm?" · 종료 "+endm[1]:"")+")"});
+    });
+    // 4. 주말·공휴일 출고
+    var we=days.filter(function(ds){var w=P.parseYmd(ds).getDay(); return (w===0||w===6||HOL[ds]) && tot[ds]>0;});
+    if (we.length) out.push({k:"weekend",t:"주말·공휴일 출고 "+we.map(function(ds){return md(ds)+" "+fmt(tot[ds])+"건"}).join(" · ")});
+    // 5. 물량 미정
+    var tbd={};
+    days.forEach(function(ds){ (map[ds]||[]).forEach(function(e){ if(/미정/.test(e.text)){ var k=shipperOf(e); (tbd[k]=tbd[k]||{})[nk(e.text)]=1; } }); });
+    Object.keys(tbd).forEach(function(k){ out.push({k:"tbd:"+k,t:k+" 물량 미정 "+Object.keys(tbd[k]).length+"건 — 확정되면 건수 업데이트 필요"}); });
+    return out;
+  }
+  function noteLines(wk,dates,map){
+    var n=notes[wk]||{}, off=n.off||[];
+    var auto=autoNotes(dates,map).filter(function(a){return off.indexOf(a.k)<0});
+    var memo=(n.text||"").split("\n").map(function(x){return x.replace(/^[\s▪•·\-]+/,"").trim()}).filter(Boolean);
+    return {auto:auto,memo:memo,off:off,text:n.text||""};
+  }
+  function noteRow(wk,dates,map){
+    var r=el("div","noterow"), L=noteLines(wk,dates,map);
+    r.appendChild(el("div","nl","특이사항"));
+    var c=el("div","notec"), ul=el("ul","notes");
+    L.auto.forEach(function(a){
+      var li=el("li"); li.appendChild(el("span",null,"▪"+a.t));
+      var x=el("button","x","빼기"); x.type="button"; x.title="이 주에서 이 멘트 빼기";
+      x.addEventListener("click",function(){ saveNote(wk,{text:L.text,off:L.off.concat([a.k])}); });
+      li.appendChild(x); ul.appendChild(li);
+    });
+    L.memo.forEach(function(m){ ul.appendChild(el("li","memo","▪"+m)); });
+    c.appendChild(ul);
+    var ta=el("textarea","memo-in"); ta.value=L.text; ta.placeholder="직접 넣을 멘트 (한 줄에 하나) — 칸 밖을 누르면 저장"; ta.setAttribute("aria-label","특이사항 직접 입력");
+    ta.addEventListener("blur",function(){ if(ta.value!==L.text) saveNote(wk,{text:ta.value,off:L.off}); else render(); });
+    c.appendChild(ta);
+    if (L.off.length){ var rs=el("button","restore","뺀 자동 멘트 "+L.off.length+"개 되돌리기"); rs.type="button"; rs.addEventListener("click",function(){ saveNote(wk,{text:L.text,off:[]}); }); c.appendChild(rs); }
+    r.appendChild(c);
+    return r;
+  }
+
+  function render(){
+    var y=view.getFullYear(), mo=view.getMonth();
+    $("mLabel").textContent=y+"."+String(mo+1).padStart(2,"0");
+    $("sheetTitle").textContent="오산센터 "+String(y).slice(2)+"."+(mo+1)+"월 행사일정";
+    var map=byDate(), weeks=$("weeks"); weeks.textContent="";
+    var mg=0, ma=0, peak=null, any=false;
+    weekStarts().forEach(function(ws){
+      var wk=P.ymd(ws), dates=[];
+      for (var i=0;i<7;i++){ var d=new Date(ws); d.setDate(ws.getDate()+i); dates.push(d); }
+      var wTot=0, wN=0;
+      dates.forEach(function(d){ var ds=P.ymd(d), s=sums(map[ds]); wTot+=s.t; wN+=(map[ds]||[]).length; if(d.getMonth()===mo){ mg+=s.g; ma+=s.a; if(s.t){any=true; if(!peak||s.t>peak.t) peak={t:s.t,d:ds};} } });
+      var week=el("div","week"+(isHidden(wk,!wN)?" off":"")); week.dataset.week=wk;
+      var tools=el("div","wtools");
+      tools.innerHTML="<span>"+(dates[0].getMonth()+1)+"/"+dates[0].getDate()+" – "+(dates[6].getMonth()+1)+"/"+dates[6].getDate()+"</span><span>주간 합계 <b>"+fmt(wTot)+"건</b></span>";
+      var cp=el("button",null,"시트용 복사"); cp.type="button"; cp.title="구글시트에 붙여넣을 수 있게 주간·도착보장·합계 줄로 복사";
+      cp.addEventListener("click",function(){copyWeek(dates.map(P.ymd),map,cp)}); tools.appendChild(cp);
+      var cn=el("button",null,"특이사항 복사"); cn.type="button";
+      cn.addEventListener("click",function(){ var L=noteLines(wk,dates,map); copyText(L.auto.map(function(a){return "▪"+a.t}).concat(L.memo.map(function(m){return "▪"+m})).join("\n"),cn,"특이사항 복사"); }); tools.appendChild(cn);
+      week.appendChild(tools);
+      var row=el("div","grid7 days");
+      dates.forEach(function(d,i){
+        var ds=P.ymd(d), inM=d.getMonth()===mo, list=map[ds]||[], s=sums(list), wd=d.getDay();
+        var cell=el("div","day"+(wd===0?" sun":"")+(wd===6?" sat":"")+(HOL[ds]?" hol":"")+(inM?"":" out")+(ds===selDate?" sel":""));
+        cell.dataset.date=ds;
+        var dh=el("div","dh");
+        dh.appendChild(el("span","n"+(ds===today?" today":""),String(d.getDate())));
+        dh.appendChild(el("span","wdn",DOW[wd]));
+        if (HOL[ds]) dh.appendChild(el("span","hn",HOL[ds]));
+        cell.appendChild(dh);
+        var gl=list.filter(function(e){return e.group!=="도착"}), al=list.filter(function(e){return e.group==="도착"});
+                [[gl,"gen","주간",s.g],[al,"arr","도착",s.a]].forEach(function(x){
+          if (!x[0].length) return;
+          var sec=el("div","sec "+x[1]), sl=el("div","sl");
+          sl.appendChild(el("span",null,x[2])); sl.appendChild(el("b",null,fmt(x[3])+"건"));
+          sec.appendChild(sl); sec.appendChild(entList(x[0])); cell.appendChild(sec);
+        });
+        if (s.t){ var tt=el("div","tot"); tt.appendChild(el("span",null,"합계")); tt.appendChild(el("b",null,fmt(s.t)+"건")); cell.appendChild(tt); }
+        if (inM||list.length) cell.addEventListener("click",function(){selectDate(ds)});
+        row.appendChild(cell);
+      });
+      week.appendChild(row);
+      if (wN || (notes[wk]&&notes[wk].text)) week.appendChild(noteRow(wk,dates,map));
+      weeks.appendChild(week);
+    });
+    if (mode!=="wait" && !any){ weeks.prepend(el("div","empty-note","이 달은 아직 비어 있어요. 위 붙여넣기 칸에 구글시트 내용을 붙여넣으면 날짜별로 들어가요.")); }
+    var sumHtml="<span>일반 <b>"+fmt(mg)+"건</b></span><span>도착 <b>"+fmt(ma)+"건</b></span><span>월 합계 <b>"+fmt(mg+ma)+"건</b></span>";
+    $("mSum").innerHTML=sumHtml+(peak?"<span>최다 "+(+peak.d.slice(5,7))+"/"+(+peak.d.slice(8))+" <b>"+fmt(peak.t)+"건</b></span>":"")+(mode==="local"?"<span>· 이 브라우저에만 저장됨</span>":"");
+    renderWeekSel(map);
+  }
+
+  function entList(list){
+    var ul=el("ul","ents"), order={};
+    function who(e){ var m=e.text.match(/^([^:\d]+?)\s*(?::|\d)/); return (m?m[1]:e.text).replace(/\s+/g,""); }
+    list.forEach(function(e,i){ var k=who(e); if(!(k in order)) order[k]=i; });
+    list=list.slice().sort(function(a,b){ return order[who(a)]-order[who(b)] || (a.seq||0)-(b.seq||0); });
+    list.forEach(function(e){
+      var li=el("li","ent"), t=el("span","t"), sh=shown(e), m=sh.match(/^((?:\[[^\]]*\]\s*)?[^:\d\[]+?)(\s*(?::|\d)[\s\S]*)$/);
+            if (m){ t.appendChild(el("b",null,m[1])); t.appendChild(document.createTextNode(m[2])); } else t.appendChild(document.createTextNode(sh));
+      li.appendChild(t);
+      var acts=el("span","acts");
+      var f=el("button",null,e.group==="도착"?"→주간":"→도착"); f.type="button"; f.title="구분 바꾸기";
+      f.addEventListener("click",function(ev){ev.stopPropagation(); flipOne(e.id).catch(err)});
+      var x=el("button",null,"삭제"); x.type="button"; x.setAttribute("aria-label","이 줄 삭제");
+      x.addEventListener("click",function(ev){ev.stopPropagation(); removeOne(e.id).then(function(){status("1줄 삭제했어요",true)}).catch(err)});
+      if(e.virtual){ li.title="행사 출고 보드에서 자동으로 들어온 줄 (보드에서 고치세요)"; li.style.boxShadow="inset 0 0 0 1px currentColor"; ul.appendChild(li); return; }
+      acts.appendChild(f); acts.appendChild(x); li.appendChild(acts); ul.appendChild(li);
+    });
+    return ul;
+  }
+
+  function renderWeekSel(map){
+    var box=$("wsel"); box.textContent="";
+    box.appendChild(el("span",null,"캡처에 넣을 주:"));
+    weekStarts().forEach(function(ws){
+      var k=P.ymd(ws), e=new Date(ws); e.setDate(ws.getDate()+6), n=0;
+      for (var i=0;i<7;i++){ var d=new Date(ws); d.setDate(ws.getDate()+i); n+=(map[P.ymd(d)]||[]).length; }
+      var hid=isHidden(k,!n);
+      var b=el("button","pill"+(hid?"":" on"),(ws.getMonth()+1)+"/"+ws.getDate()+"–"+(e.getMonth()+1)+"/"+e.getDate());
+      b.type="button"; b.addEventListener("click",function(){ hiddenWeeks[k]=!hid; render(); });
+      box.appendChild(b);
+    });
+    box.appendChild(el("span",null," · 이 주로 이동:"));
+    weekStarts().forEach(function(ws){
+      var k=P.ymd(ws), b=el("button","pill",(ws.getMonth()+1)+"/"+ws.getDate()+"주");
+      b.type="button"; b.addEventListener("click",function(){ goWeek(k); });
+      box.appendChild(b);
+    });
+  }
+  /* 그 주가 요일 줄 바로 아래에 오도록 스크롤 */
+  function goWeek(k){
+    if (k in hiddenWeeks && hiddenWeeks[k]) { hiddenWeeks[k]=false; render(); }
+    var w=document.querySelector('.week[data-week="'+k+'"]'); if(!w || w.classList.contains("off")) { hiddenWeeks[k]=false; render(); w=document.querySelector('.week[data-week="'+k+'"]'); }
+    var dow=document.querySelector(".dowrow"), h=dow?dow.getBoundingClientRect().height:29;
+    var row=w.querySelector(".days")||w;
+    var y=window.scrollY+row.getBoundingClientRect().top-h;
+    window.scrollTo({top:Math.max(0,y),behavior:"smooth"});
+  }
+
+  function selectDate(ds){
+    selDate=ds; $("baseDate").value=ds;
+    document.querySelectorAll(".day.sel").forEach(function(x){x.classList.remove("sel")});
+    var c=document.querySelector('.day[data-date="'+ds+'"]'); if(c) c.classList.add("sel");
+    updatePreview();
+  }
+
+  function q(s){return /[\n\t"]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+  function copyText(txt,btn,label){
+    var done=function(){btn.textContent="복사됨"; setTimeout(function(){btn.textContent=label},1400)};
+    try{ navigator.clipboard.writeText(txt).then(done,function(){fallback(txt);done()}); }catch(e){ fallback(txt); done(); }
+  }
+  function copyWeek(ds,map,btn){
+    var gen=ds.map(function(d){return q((map[d]||[]).filter(function(e){return e.group!=="도착"}).map(lineOf).join("\n"))}).join("\t");
+    var arr=ds.map(function(d){return q((map[d]||[]).filter(function(e){return e.group==="도착"}).map(lineOf).join("\n"))}).join("\t");
+    var tot=ds.map(function(d){var t=sums(map[d]).t; return t?t+"건":""}).join("\t");
+    copyText(gen+"\n"+arr+"\n"+tot,btn,"시트용 복사");
+  }
+  function fallback(txt){var ta=$("paste"), keep=ta.value; ta.value=txt; ta.select(); try{document.execCommand("copy")}catch(e){} ta.value=keep; updatePreview();}
+
+  /* ---------- 이미지 ---------- */
+  function shoot(){
+    if (!window.html2canvas) return Promise.reject({message:"이미지 도구를 불러오지 못했어요. 캡처 모드에서 화면 캡처를 써 주세요."});
+    var sheet=$("sheet"); document.body.classList.add("shot");
+    return (document.fonts&&document.fonts.ready||Promise.resolve()).then(function(){
+      return html2canvas(sheet,{scale:2,backgroundColor:"#ffffff",windowWidth:Math.max(1400,sheet.scrollWidth),useCORS:true,logging:false});
+    }).then(function(cv){ document.body.classList.remove("shot"); return new Promise(function(res){cv.toBlob(res,"image/png")}); },
+      function(e){ document.body.classList.remove("shot"); throw e; });
+  }
+  function fname(){return "오산센터_행사일정_"+mkey(view)+".png"}
+  $("saveImg").addEventListener("click",function(){
+    var b=this; b.disabled=true; status("이미지 만드는 중…");
+    shoot().then(function(blob){
+      if (!dl) throw {message:"저장 기능을 쓸 수 없어요. '이미지 복사'나 화면 캡처를 써 주세요."};
+      return blob.arrayBuffer().then(function(buf){ var W=window.parent!==window?window.parent:window; return dl.save(po({filename:fname(),data:new W.Uint8Array(new Uint8Array(buf))})); });
+    }).then(function(){status("이미지를 저장했어요",true)},function(e){status(e&&e.code==="declined"?"저장을 취소했어요":((e&&e.message)||"이미지를 만들지 못했어요"))}).then(function(){b.disabled=false});
+  });
+  $("copyImg").addEventListener("click",function(){
+    var b=this; b.disabled=true; status("이미지 만드는 중…");
+    var p=shoot();
+    try{
+      if (!window.ClipboardItem) throw 0;
+      navigator.clipboard.write([new ClipboardItem({"image/png":p})]).then(function(){status("이미지를 복사했어요. 카톡 창에 Ctrl+V 하면 돼요",true)},
+        function(){status("이 화면에선 이미지 복사가 막혀 있어요. '이미지 저장'을 써 주세요.")}).then(function(){b.disabled=false});
+    }catch(e){ p.catch(function(){}); status("이 화면에선 이미지 복사가 안 돼요. '이미지 저장'을 써 주세요."); b.disabled=false; }
+  });
+  $("capBtn").addEventListener("click",function(){ var on=$("app").classList.toggle("cap"); capMode=on; this.classList.toggle("on",on); this.textContent=on?"편집 모드로":"캡처 모드"; render(); });
+
+  /* ---------- 붙여넣기 ---------- */
+  var parsed=[];
+  function updatePreview(){
+    var txt=$("paste").value, box=$("preview");
+    parsed=txt.trim()?P.parse(txt,$("baseDate").value||selDate,{expand:$("expand").checked}):[];
+    box.textContent="";
+    if (!parsed.length){ box.innerHTML="<div class='empty'>붙여넣으면 날짜·구분·건수가 여기 미리 보여요.</div>"; $("addBtn").disabled=true; $("addBtn").textContent="캘린더에 넣기"; return; }
+    var fresh=0,g=0,a=0;
+    parsed.forEach(function(it){
+      var dup=!!entries[it.id]; if(!dup){fresh++; if(it.group==="도착")a+=it.count; else g+=it.count;}
+      var r=el("div","row"+(dup?" dup":"")), dd=P.parseYmd(it.date);
+      r.appendChild(el("span","d",(dd.getMonth()+1)+"/"+dd.getDate()+"("+DOW[dd.getDay()]+")"));
+      r.appendChild(el("span","tag "+it.group,it.tag));
+      r.appendChild(el("span","t",it.text+(dup?" (이미 있음)":"")));
+      r.appendChild(el("span","c",fmt(it.count)));
+      box.appendChild(r);
+    });
+    $("addBtn").disabled=!fresh;
+    $("addBtn").textContent=fresh?"캘린더에 넣기 ("+fresh+"줄 · 주간 "+fmt(g)+" / 도착 "+fmt(a)+")":"모두 이미 들어가 있어요";
+  }
+  $("paste").addEventListener("input",updatePreview);
+  $("expand").addEventListener("change",updatePreview);
+  $("baseDate").addEventListener("change",function(){ if(!this.value) return; selDate=this.value; var d=P.parseYmd(this.value); if(mkey(d)!==mkey(view)){view=new Date(d.getFullYear(),d.getMonth(),1); subscribe();} render(); updatePreview(); });
+  $("clearBtn").addEventListener("click",function(){$("paste").value=""; updatePreview(); status("")});
+  $("addBtn").addEventListener("click",function(){
+    var items=parsed.filter(function(it){return !entries[it.id]}); if(!items.length) return;
+    var btn=this; btn.disabled=true; status("넣는 중…");
+    putMany(items).then(function(){
+      status(items.length+"줄 넣었어요",true); $("paste").value="";
+      var d=P.parseYmd(items[0].date);
+      if (mkey(d)!==mkey(view)){ view=new Date(d.getFullYear(),d.getMonth(),1); subscribe(); }
+      render(); updatePreview();
+    }).catch(function(e){ err(e); btn.disabled=false; });
+  });
+
+  function go(n){ view.setMonth(view.getMonth()+n); hiddenWeeks={}; subscribe(); render(); }
+  $("prevM").addEventListener("click",function(){go(-1)});
+  $("nextM").addEventListener("click",function(){go(1)});
+  $("todayBtn").addEventListener("click",function(){ view=new Date(); view.setDate(1); hiddenWeeks={}; subscribe(); render(); });
+
+  /* ---------- 공유 시트에서 불러오기 (읽기만) ---------- */
+  var SHEET_ID="1UGr1_gTUYrxTdiHKztIxCjOpPrFaRLPljnuHWYhe8cQ", mcpP=null;
+  function sheetErr(e){ var c=e&&e.code;
+    if(c==="server_not_connected") return "구글시트 연결이 없어요. Claude 설정의 커넥터에서 Google Sheets를 연결해 주세요.";
+    if(c==="not_granted"||c==="declined"||c==="denied") return "시트 읽기를 허락하지 않아 불러오지 못했어요. 다시 누르고 허락해 주세요.";
+    if(c==="rate_limited") return "요청이 많아요. 잠시 후 다시 눌러 주세요.";
+    return (e&&e.message)||"시트를 읽지 못했어요. 탭 이름과 보기 권한을 확인해 주세요."; }
+  $("sheetBtn").addEventListener("click",function(){
+    var btn=this, y=view.getFullYear(), mo=view.getMonth()+1, tab=String(y).slice(2)+"."+String(mo).padStart(2,"0")+"_RE", mk=mkey(view);
+    btn.disabled=true; status(tab+" 탭 읽는 중…");
+    var w=CL();
+    (mcpP=mcpP||(w&&w.use?w.use("mcp"):Promise.resolve(null))).then(function(m){
+      if(!m) throw {message:"이 화면에서는 시트 연결을 쓸 수 없어요. 붙여넣기 칸을 써 주세요."};
+      return m.callTool("Google Sheets","get_values",pj({spreadsheetId:SHEET_ID,range:"'"+tab+"'!A1:H220"}));
+    }).then(function(r){
+      var p=r&&r.payload!==undefined?r.payload:r, v=p&&(p.values||(p.content&&p.content.values));
+      if(!Array.isArray(v)) throw {message:"'"+tab+"' 탭을 찾지 못했어요"};
+      var items=P.parse(P.sheetText(v),P.ymd(new Date(y,mo-1,15)),{}).filter(function(it){return it.month===mk&&!entries[it.id]});
+      if(!items.length){ status(tab+" 내용이 모두 들어가 있어요",true); return; }
+      return putMany(items).then(function(){ status(tab+"에서 "+items.length+"줄 불러왔어요",true); render(); });
+    }).catch(function(e){ status(sheetErr(e)); }).then(function(){ btn.disabled=false; });
+  });
+
+  $("baseDate").value=selDate;
+  window.__calRender=function(){ try{ render(); updatePreview(); }catch(e){} };
+  if(window.parent!==window) document.body.classList.add("inframe");
+  render();
+  var cl=CL();
+  if (cl&&cl.use) cl.use("downloads").then(function(x){dl=x},function(){});
+  (cl&&cl.use?cl.use("db"):Promise.resolve(null)).then(function(x){
+    if (x){ db=x; mode="db"; subscribe(); subscribeNotes(); } else { mode="local"; loadLocal(); render(); }
+  }, function(){ mode="local"; loadLocal(); render(); });
+})();
+</script>
+
+</body></html>
