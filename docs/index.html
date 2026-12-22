@@ -343,6 +343,7 @@ th{font-size:11px;font-weight:500;background:transparent}
   </div>
   <div class="grp"><h4>📤 출고</h4>
     <button class="mi" data-open="out-car"><span class="ic">🚚</span>차량출고(B2B) <em class="live">작동</em></button>
+    <button class="mi" data-open="event"><span class="ic">🎇</span>행사 일정 <em class="live" id="evMenuN">작동</em></button>
     <button class="mi" data-open="out-coupang"><span class="ic">🔍</span>쿠팡 유통기한 검수 <em>준비 중</em></button>
   </div>
   <div class="grp"><h4>📦 재고</h4>
@@ -394,6 +395,7 @@ th{font-size:11px;font-weight:500;background:transparent}
         <button class="tile" data-open="cod"><i class="ti">📮</i><b>착불 택배비</b><span>지출결의서 · 마감 반품</span></button>
         <button class="tile" data-open="in-plan"><i class="ti">🚛</i><b>입고 예정</b><span>오늘·내일 입고 등록과 도착 체크</span></button>
         <button class="tile" data-open="in-sum"><i class="ti">📊</i><b>월 입고 집계</b><span>화주사별 일자별 파렛트·박스</span></button>
+        <button class="tile" data-open="event"><i class="ti">🎇</i><b>행사 일정</b><span id="hEvent">채널별 행사 출고 일정</span></button>
         <button class="tile" data-open="out-car"><i class="ti">🚚</i><b>차량출고</b><span>B2B 출고 입력과 비용 자동 계산</span></button>
         <button class="tile" data-open="st-near"><i class="ti">⏰</i><b>임박재고</b><span id="hNear">7일 이내·기한 지남</span></button>
       </div>
@@ -1039,6 +1041,12 @@ th{font-size:11px;font-weight:500;background:transparent}
       <p class="foot" id="retFoot"></p>
     </div>
   </section>
+  <section class="screen" id="s-event" hidden>
+    <h1>🎇 행사 일정</h1>
+    <p class="sub">화주사 행사 공유 메시지를 붙여넣으면 출고일·품목·박스가 정리돼요. 팀 모두 같은 일정을 봐요.</p>
+    <iframe id="evFrame" title="행사 일정" style="width:100%;height:80vh;border:0;display:block;background:transparent" loading="lazy"></iframe>
+  </section>
+
   <section class="screen" id="s-cod" hidden>
     <h1>📮 착불 택배비</h1>
     <div class="card">
@@ -1175,8 +1183,8 @@ th{font-size:11px;font-weight:500;background:transparent}
   var SOON={
     "out-coupang":["쿠팡 유통기한 검수","피킹리스트와 동봉문서 유통기한 대조","역전 품목 경고"]
   };
-  var TICON={"home": "🏠", "in-plan": "🚛", "in-sum": "📊", "out-car": "🚚", "out-coupang": "🔍", "out-event": "🎉", "st-item": "🏷️", "st-near": "⏰", "st-ice": "🧊", "claims": "📋", "claim-stat": "📈", "cphoto": "📷", "close": "💰", "cod": "📮", "ret": "↩️"};
-  var TITLES={home:"홈",claims:"클레임 관리","claim-stat":"클레임 통계",cphoto:"택배사고 사진","in-plan":"입고 예정","in-sum":"월 입고 집계","out-car":"차량출고(B2B)","st-item":"품목현황","st-near":"임박재고",close:"물류비 마감",cod:"착불 택배비",ret:"고객반품"};
+  var TICON={"home": "🏠", "in-plan": "🚛", "in-sum": "📊", "out-car": "🚚", "out-coupang": "🔍", "out-event": "🎉", "st-item": "🏷️", "st-near": "⏰", "st-ice": "🧊", "claims": "📋", "claim-stat": "📈", "cphoto": "📷", "close": "💰", "cod": "📮", "ret": "↩️", "event": "🎇"};
+  var TITLES={home:"홈",claims:"클레임 관리","claim-stat":"클레임 통계",cphoto:"택배사고 사진","in-plan":"입고 예정","in-sum":"월 입고 집계","out-car":"차량출고(B2B)","st-item":"품목현황","st-near":"임박재고",close:"물류비 마감",cod:"착불 택배비",ret:"고객반품",event:"행사 일정"};
   Object.keys(SOON).forEach(function(k){ TITLES[k]=SOON[k][0]; });
   var openTabs=["home"], active="home";
 
@@ -1201,6 +1209,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       $("s-soon").hidden=false;
     } else { $("s-"+k).hidden=false; }
     if(k==="st-near" && typeof itLoadAuto==="function") itLoadAuto(false);
+    if(k==="event"){ var ef=$("evFrame"); if(ef && !ef.getAttribute("src")) ef.setAttribute("src","event.html"); }
     document.querySelectorAll(".mi").forEach(function(m){ m.classList.toggle("on", m.dataset.open===k); }); if(typeof syncGroups==="function") syncGroups();
     $("side").classList.remove("open");
     renderTabs(); window.scrollTo(0,0);
@@ -5598,6 +5607,21 @@ th{font-size:11px;font-weight:500;background:transparent}
       }, function(err){ console.error(err); });
     }).catch(function(){ clearTimeout(timer); setSync("저장소에 연결하지 못했어요","","bad"); });
   } else { clearTimeout(timer); setSync("저장소를 쓸 수 없어요","Claude에서 열어 주세요","bad"); }
+})();
+</script>
+<script>
+(function(){
+  addEventListener("message",function(e){ if(e.origin!==location.origin||!e.data||typeof e.data.evH!=="number") return; var f=document.getElementById("evFrame"); if(f) f.style.height=Math.max(600,e.data.evH)+"px"; });
+  function ymd(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+  if(!(window.claude&&claude.use)) return;
+  claude.use("db").then(function(db){
+    if(!db) return;
+    db.collection("ev_events").onSnapshot(function(snap){
+      var t=ymd(new Date()), n=0;
+      snap.docs.forEach(function(d){ var v=d.data()||{}, e=v.end||v.start||""; if(e&&e>=t) n++; });
+      var el=document.getElementById("hEvent"); if(el) el.textContent="진행·예정 행사 "+n+"건";
+    },function(){});
+  }).catch(function(){});
 })();
 </script>
 </body>
