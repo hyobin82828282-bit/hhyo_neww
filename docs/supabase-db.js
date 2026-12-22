@@ -107,6 +107,49 @@
       }
     };
   }
+  // where / orderBy / limit: 컬렉션을 읽은 뒤 브라우저에서 거름 (행사 달력 등)
+  function match(v, op, x) {
+    if (op === "==") return v === x;
+    if (op === "!=") return v !== x;
+    if (op === "<") return v < x;
+    if (op === "<=") return v <= x;
+    if (op === ">") return v > x;
+    if (op === ">=") return v >= x;
+    if (op === "in") return [].concat(x).indexOf(v) >= 0;
+    if (op === "not-in") return [].concat(x).indexOf(v) < 0;
+    if (op === "array-contains") return Array.isArray(v) && v.indexOf(x) >= 0;
+    if (op === "array-contains-any") return Array.isArray(v) && [].concat(x).some(function (y) { return v.indexOf(y) >= 0; });
+    return false;
+  }
+  function query(col, conds, ord, lim) {
+    function apply(s) {
+      var docs = s.docs.filter(function (d) {
+        var v = d.data() || {};
+        return conds.every(function (c) { return match(v[c[0]], c[1], c[2]); });
+      });
+      ord.forEach(function (o) {
+        docs.sort(function (a, b) { var x = (a.data() || {})[o[0]], y = (b.data() || {})[o[0]]; var r = x < y ? -1 : x > y ? 1 : 0; return o[1] === "desc" ? -r : r; });
+      });
+      if (lim != null) docs = docs.slice(0, lim);
+      return { docs: docs, size: docs.length, empty: !docs.length };
+    }
+    var base = colRef(col);
+    return {
+      where: function (f, op, x) { return query(col, conds.concat([[f, op, x]]), ord, lim); },
+      orderBy: function (f, dir) { return query(col, conds, ord.concat([[f, dir || "asc"]]), lim); },
+      limit: function (n) { return query(col, conds, ord, n); },
+      get: function () { return fetchCol(col).then(apply); },
+      onSnapshot: function (ok, err) { return base.onSnapshot(function (s) { ok(apply(s)); }, err); }
+    };
+  }
+  var colRef0 = colRef;
+  colRef = function (col) {
+    var r = colRef0(col);
+    r.where = function (f, op, x) { return query(col, [[f, op, x]], [], null); };
+    r.orderBy = function (f, dir) { return query(col, [], [[f, dir || "asc"]], null); };
+    r.limit = function (n) { return query(col, [], [], n); };
+    return r;
+  };
   var db = { collection: colRef, doc: docRef };
 
   var downloads = { // 브라우저 기본 다운로드
