@@ -26,3 +26,12 @@ el.nrView = "ng"; assert.deepEqual(nearList().list.map(i => i.x.c), ["C", "D"], 
 el.nrView = ""; el.nrToLoc = "d-12-01"; assert.equal(nearList().list.find(i => i.x.c === "C").mv, false, "대소문자 무시");
 assert(itNg({ st: "불용 ( 임박 )" }) && !itNg({ st: "임박" }) && !itNg({ st: "불용(대기)" }));
 console.log("near-ng ok");
+
+// 품목이동 업로드: 셀 이동 안 된 불용(임박)도 포함 (04→04, 재고수량), 이미 옮긴 건 제외
+eval([grab("trnsfStCode"), grab("trnsfRows")].join(";") + ";global.trnsfRows=trnsfRows;global.trnsfStCode=trnsfStCode;");
+global.TRNSF_ST = eval("(" + html.match(/var TRNSF_ST=([^;]+);/)[1] + ")");
+el.nrToLoc = "EE-01-01"; el.nrView = "";
+const tr = trnsfRows(nearList().list, "통합기본", "EE-01-01").rows;
+assert.deepEqual(tr.map(r => [r[1], r[7], r[8], r[9], r[10], r[11]]),
+  [["A", 5, "00", "04", "A-01-01", "EE-01-01"], ["C", 4, "04", "04", "D-12-01", "EE-01-01"]]);
+console.log("trnsf-ng ok");

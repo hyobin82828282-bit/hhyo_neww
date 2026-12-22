@@ -869,7 +869,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       <div class="kpi"><small>🏷️ 불용(임박)</small><b id="nrK5">0</b><span id="nrK5s" style="display:block;font-size:11px;color:#c25e00"></span></div>
       <div class="kpi"><small>📦 대상 수량</small><b id="nrK4">0</b></div>
     </div>
-    <p style="font-size:12px;color:var(--muted);margin:-4px 0 8px">🏷️ 재고상태가 불용(임박)인 재고는 소비기한과 상관없이 함께 보여요. 로케이션이 '이동 후 로케이션'과 다르면 <b style="color:#c25e00">셀 이동 필요</b>로 표시돼요.</p>
+    <p style="font-size:12px;color:var(--muted);margin:-4px 0 8px">🏷️ 재고상태가 불용(임박)인 재고는 소비기한과 상관없이 함께 보여요. 로케이션이 '이동 후 로케이션'과 다르면 <b style="color:#c25e00">셀 이동 필요</b>로 표시되고, 📤 품목이동 업로드 파일에도 들어가요(상태는 불용(임박) 그대로, 로케이션만 이동).</p>
     <div class="card"><div class="scroll"><table style="min-width:760px">
       <thead><tr><th>D-day</th><th>소비기한</th><th>품목코드</th><th>상품명</th><th>온도</th><th>로케이션</th><th>재고상태</th><th title="임박은 가용수량, 불용(임박)은 재고수량">수량</th></tr></thead>
       <tbody id="nrBody"></tbody>
@@ -3776,7 +3776,8 @@ th{font-size:11px;font-weight:500;background:transparent}
     var m=st.match(/\(([^)]+)\)/), k=m?m[1]:st.replace(/^불용/,""); return TRNSF_ST[k]||TRNSF_ST[st]||""; }
   function trnsfRows(list, wh, toLoc){
     var rows=[], miss=[];
-    list.forEach(function(it){ if(it.ng) return; var x=it.x, q=Number(x.a)||0; if(q<=0) return;
+    // 불용(임박) 재고는 셀 이동이 안 된 것만 (상태 04 그대로, 로케이션만 이동 후 로케이션으로, 수량은 재고수량)
+    list.forEach(function(it){ if(it.ng && !it.mv) return; var x=it.x, q=it.ng?(Number(x.q)||Number(x.a)||0):(Number(x.a)||0); if(q<=0) return;
       var r=[wh||x.wh||"", x.c2||x.c||"", x.mf||"", x.e||"", x.b||"", x.lot||"", x.ind||"", q, trnsfStCode(x.st), "04", x.l||"", toLoc||"", "99", "소비기한 임박"];
       if(!r[0]||!r[1]||!r[6]||!r[8]||!r[10]||!r[11]) miss.push(r[1]);
       rows.push(r); });
@@ -3788,11 +3789,12 @@ th{font-size:11px;font-weight:500;background:transparent}
   $("nrTrnsf").onclick=function(){
     var msg=$("itMsg"); if(!dl) return;
     var r=nearList(), t=trnsfRows(r.list, $("nrWh").value.trim(), $("nrToLoc").value.trim());
-    if(!t.rows.length){ msg.textContent="옮길 임박 재고(가용수량 있음)가 없어요."; return; }
+    if(!t.rows.length){ msg.textContent="옮길 임박 재고(가용 임박 또는 셀 이동 안 된 불용(임박))가 없어요."; return; }
     var note="* 실제 데이터는 4행부터 인식되므로 입력되어 있는 샘플 데이터(4~5행)는 삭제 후 작성해주세요.";
     var d=new Date(), ds=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
     Promise.resolve(dl.save({filename:"품목이동_임박_"+ds+".xlsx", data:makeXlsx([{name:"Sheet1", rows:[["상품 이동 업로드"],[note],TRNSF_HEAD].concat(t.rows)}])})).catch(function(){});
-    msg.textContent="📤 "+t.rows.length+"줄 · 임박 기준 "+r.N+"일"+(t.miss.length?" · ⚠ 필수값(창고·입고일자·로케이션 등) 빈 줄 "+t.miss.length+"개: 확인해 주세요":"");
+    var ngR=r.list.filter(function(it){ return it.ng && it.mv; }).length;
+    msg.textContent="📤 "+t.rows.length+"줄 · 임박 기준 "+r.N+"일"+(ngR?" · 셀 이동 안 된 불용(임박) "+ngR+"줄 포함":"")+(t.miss.length?" · ⚠ 필수값(창고·입고일자·로케이션 등) 빈 줄 "+t.miss.length+"개: 확인해 주세요":"");
   };
   /* ===== 품목현황 (상품목록) ===== */
   var PD={meta:null, rows:[], byCode:{}}, PD_PART=400;
