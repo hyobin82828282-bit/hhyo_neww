@@ -3,6 +3,7 @@
 <style id="embCss">
 html.emb body{background:transparent;padding:0 0 24px;font-family:"Pretendard","Apple SD Gothic Neo","Noto Sans KR",system-ui,sans-serif}
 html.emb .logo{display:none}
+html.emb #calFrame{height:900px!important;min-height:0!important}
 html.emb body>button[type="button"]{display:none!important}
 html.emb header{justify-content:flex-start}
 html.emb .wrap{max-width:none}
@@ -1312,4 +1313,11 @@ renderWeekSel();
 })();
 </script>
 
+<script>
+(function(){ if(window.parent===window) return;
+  setInterval(function(){ var f=document.getElementById("calFrame"); if(!f||!f.contentDocument||f.closest("[hidden]")) return;
+    var cd=f.contentDocument; if(!cd.getElementById("embFit")&&cd.head){ var st=cd.createElement("style"); st.id="embFit"; st.textContent="#tail{height:0!important}.scroll{max-height:none!important}"; cd.head.appendChild(st); }
+    var v=Math.ceil(f.contentDocument.documentElement.scrollHeight); if(v>200 && Math.abs(v-f.offsetHeight)>4) f.style.setProperty("height",v+"px","important"); },700);
+})();
+</script>
 </body></html>
