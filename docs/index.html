@@ -321,6 +321,8 @@ th{font-size:11px;font-weight:500;background:transparent}
 #cpView .nav button{flex:none;width:34px;height:38px;padding:0;font-size:18px}
 #cpView .nav input{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace;font-size:16px;font-weight:600;padding:7px 10px}
 #cpView .inf{font-size:12px;min-height:18px}
+.cpNm{width:7.5em;font-size:12px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--input);color:var(--text);font:inherit;font-size:12px}
+.cpNm.ed{border-color:var(--accent);background:var(--accent-soft)}
 #cpView .out{font-size:12px;font-family:ui-monospace,Menlo,monospace;color:var(--muted);word-break:break-all}
 @media (min-width:1000px){#s-cphoto.cpvOpen{padding-right:calc(min(560px,46vw) + 4px)}}
 @media (max-width:760px){#cpView{top:0;right:0;bottom:0;width:100vw;border-radius:0}}
@@ -5059,11 +5061,24 @@ th{font-size:11px;font-weight:500;background:transparent}
     $("cpN").textContent=CP.length; $("cpOk").textContent=ok; $("cpNeed").textContent=need; $("cpNo").textContent=no;
     var sel=CP.filter(function(x){ return x.sel; }).length; $("cpAll").checked=CP.length>0&&sel===CP.length; $("cpAll").indeterminate=sel>0&&sel<CP.length; }
   function cpSafe(v){ return String(v||"").replace(/[\\\/:*?"<>|]/g,"").replace(/\s+/g,"").trim(); }
+  function cpNm(x){ return x.nm!=null ? x.nm : (x.info&&x.info.n||""); }
+  function cpInfo(x, el, onEdit){
+    el.textContent=""; el.style.color="";
+    if(!x.wb || x.st==="read" || x.st==="look"){ el.style.color="var(--muted)"; el.textContent=x.st==="read"?"읽는 중…":x.st==="look"?"조회 중…":"송장번호를 입력하면 수취인명이 나와요"; return; }
+    var nm=document.createElement("input"); nm.className="cpNm"+(x.nm!=null?" ed":""); nm.value=cpNm(x); nm.placeholder="수취인명"; nm.title="수취인명을 직접 고칠 수 있어요. 파일 이름에 들어가요.";
+    nm.onchange=function(){ x.nm=nm.value.trim(); if(x.info && x.nm===(x.info.n||"")) x.nm=null; onEdit(); };
+    nm.onkeydown=function(ev){ if(ev.key==="Enter"){ ev.preventDefault(); nm.blur(); } };
+    el.appendChild(nm);
+    var rest=document.createElement("span");
+    if(x.info){ var it=x.info.it||[]; var t=[x.info.m, x.info.s?md(x.info.s)+(x.info.oms?" 주문":" 출고"):"", it.length?it[0]+(it.length>1?" 외 "+(it.length-1):""):""].filter(Boolean).join(" · "); rest.textContent=t?" · "+t:""; }
+    else { rest.style.color=x.st==="noord"?"var(--red)":"var(--muted)"; rest.textContent=x.st==="noord"?" 통합내역에 없는 송장이에요. 이름을 직접 넣을 수 있어요.":""; }
+    el.appendChild(rest);
+  }
   function cpNames(){
     var cnt={}, idx={}; CP.forEach(function(x){ if(x.wb) cnt[x.wb]=(cnt[x.wb]||0)+1; });
     CP.forEach(function(x){ if(!x.wb){ x.out=""; return; }
       var ext=(String(x.file.name).match(/\.(jpe?g|png|webp|heic|gif)$/i)||[".jpg"])[0].toLowerCase();
-      var base="목우촌_"+(x.info&&x.info.n?cpSafe(x.info.n)+"_":"")+x.wb;
+      var nm=cpNm(x), base="목우촌_"+(nm?cpSafe(nm)+"_":"")+x.wb;
       if(cnt[x.wb]>1){ idx[x.wb]=(idx[x.wb]||0)+1; base+="("+idx[x.wb]+")"; }
       x.out=base+ext; });
   }
@@ -5087,13 +5102,12 @@ th{font-size:11px;font-weight:500;background:transparent}
       var fn=document.createElement("div"); fn.style.cssText="font-size:11px;color:var(--muted)"; fn.textContent=x.file.name;
       var line=document.createElement("div"); line.style.cssText="display:flex;gap:8px;align-items:center;margin:3px 0";
       var inp=document.createElement("input"); inp.value=x.wb||""; inp.placeholder="송장번호 입력"; inp.inputMode="numeric"; inp.style.cssText="width:160px;font-family:ui-monospace,Menlo,monospace;font-size:14px;font-weight:600;padding:5px 8px";
-      inp.onchange=function(){ x.wb=inp.value.replace(/\D/g,""); x.manual=true; cpLookup(x).then(cpRender); };
+      inp.onchange=function(){ x.wb=inp.value.replace(/\D/g,""); x.manual=true; x.nm=null; cpLookup(x).then(cpRender); };
       inp.onkeydown=function(ev){ if(ev.key==="Enter"){ ev.preventDefault(); inp.blur(); } };
       var tag=x.st==="read"?pill("읽는 중…","w"):x.st==="look"?pill("조회 중…","w"):x.st==="ok"?pill(x.manual?"직접 입력":"인식됨"):x.st==="noord"?pill("통합내역 없음","r"):x.st==="err"?pill("읽기 실패 · 직접 입력","w"):pill("확인 필요","w");
       line.appendChild(inp); line.appendChild(tag);
       var info=document.createElement("div"); info.style.cssText="font-size:12px";
-      if(x.info){ var it=x.info.it||[]; info.textContent=[x.info.n, x.info.m, x.info.s?md(x.info.s)+(x.info.oms?" 주문":" 출고"):"", it.length?it[0]+(it.length>1?" 외 "+(it.length-1):""):""].filter(Boolean).join(" · "); }
-      else { info.style.color="var(--muted)"; info.textContent=x.st==="noord"?"통합내역에 없는 송장이에요. 번호를 확인하거나 통합내역을 올려 주세요.":x.st==="read"||x.st==="look"?"":"송장번호를 입력하면 수취인명이 나와요"; }
+      cpInfo(x, info, cpRender);
       mid.appendChild(fn); mid.appendChild(line); mid.appendChild(info);
       var out=document.createElement("div"); out.style.cssText="font-size:12px;font-family:ui-monospace,Menlo,monospace;color:var(--muted);text-align:right;max-width:40%;word-break:break-all"; out.textContent=x.out?"→ "+x.out:"";
       var del=document.createElement("button"); del.type="button"; del.className="b"; del.textContent="×"; del.title="빼기"; del.style.cssText="padding:2px 9px";
@@ -5172,9 +5186,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     $("cpvT").textContent=(i+1)+" / "+CP.length+" · "+x.file.name;
     var w=$("cpvWb"); if(document.activeElement!==w) w.value=x.wb||"";
     $("cpvPrev").disabled=i===0; $("cpvNext").disabled=i===CP.length-1;
-    var inf=$("cpvInf");
-    if(x.info){ var it=x.info.it||[]; inf.style.color=""; inf.textContent=[x.info.n, x.info.m, x.info.s?md(x.info.s)+(x.info.oms?" 주문":" 출고"):"", it.length?it[0]+(it.length>1?" 외 "+(it.length-1):""):""].filter(Boolean).join(" · "); }
-    else { inf.style.color=x.st==="noord"?"var(--red)":"var(--muted)"; inf.textContent=x.st==="noord"?"통합내역에 없는 송장이에요.":x.st==="read"?"읽는 중…":x.st==="look"?"조회 중…":"송장번호를 입력하면 수취인명이 나와요"; }
+    var inf=$("cpvInf"); if(!(document.activeElement && document.activeElement.parentNode===inf)) cpInfo(x, inf, cpRender);
     $("cpvOut").textContent=x.out?"→ "+x.out:"";
     cpvApply();
   }
@@ -5185,7 +5197,7 @@ th{font-size:11px;font-weight:500;background:transparent}
   $("cpvZoom").onclick=function(){ cpvZ=cpvZ>1?1:2.5; cpvTx=0; cpvTy=0; cpvApply(); };
   $("cpvImg").addEventListener("load", cpvApply);
   $("cpvImg").addEventListener("dblclick", function(){ $("cpvZoom").onclick(); });
-  $("cpvWb").onchange=function(){ var x=cpvCur; if(!x) return; x.wb=this.value.replace(/\D/g,""); x.manual=true; cpLookup(x).then(cpRender); cpRender(); };
+  $("cpvWb").onchange=function(){ var x=cpvCur; if(!x) return; x.wb=this.value.replace(/\D/g,""); x.manual=true; x.nm=null; cpLookup(x).then(cpRender); cpRender(); };
   $("cpvWb").onkeydown=function(ev){ if(ev.key==="Enter"){ ev.preventDefault(); this.blur(); } };
   (function(){ var b=$("cpvB"), sx=0, sy=0, on=false;
     b.addEventListener("pointerdown", function(e){ if(cpvZ<=1) return; on=true; sx=e.clientX-cpvTx; sy=e.clientY-cpvTy; b.classList.add("drag"); if(b.setPointerCapture) b.setPointerCapture(e.pointerId); });
