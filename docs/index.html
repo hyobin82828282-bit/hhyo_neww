@@ -3814,7 +3814,7 @@ th{font-size:11px;font-weight:500;background:transparent}
   var PD_COL=[["o","화주"],["pc","상품코드"],["c","업체 품목코드"],["n","상품명"],["bc","바코드"],["u","상품단위"],["t","보관 온도"],["use","사용 여부"],["ex","소비기한 관리여부"],["lot","로트번호 관리여부"],["w","너비"],["h","높이"],["d","깊이"],["kg","제품중량"],["cost","매입단가"],["price","상품정가"],["at","등록일시"],["op","옵션1"],["memo","비고"]];
   function pdKey(c){ return String(c==null?"":c).trim().replace(/\.0+$/,"").toUpperCase(); }
   function pdTempOf(c){ var r=PD.byCode[pdKey(c)]; return r&&/냉장|냉동|상온/.test(r.t)?r.t:""; }
-  function pdIndex(){ PD.byCode={}; PD.rows.forEach(function(r){ [r.c,r.pc,r.bc].forEach(function(k){ k=pdKey(k); if(k && !PD.byCode[k]) PD.byCode[k]=r; }); }); try{ pdNamesFill(); }catch(e){} }
+  function pdIndex(){ PD.byCode={}; PD.rows.forEach(function(r){ var m=/\[\s*M?\s*(냉동|냉장|상온)\s*\]/.exec(r.n||""); if(m) r.t=m[1]; /* 상품명 [M냉동]·[M냉장] 기준 */ [r.c,r.pc,r.bc].forEach(function(k){ k=pdKey(k); if(k && !PD.byCode[k]) PD.byCode[k]=r; }); }); try{ pdNamesFill(); }catch(e){} }
   function parseProdSheet(arr){
     var hi=-1, h=null;
     for(var i=0;i<Math.min(arr.length,20);i++){ var r=(arr[i]||[]).map(function(c){ return String(c==null?"":c).replace(/\s+/g,""); });
