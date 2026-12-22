@@ -312,7 +312,7 @@ th{font-size:11px;font-weight:500;background:transparent}
 #cpView .vh{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
 #cpView .vh .t{flex:1;min-width:0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #cpView .vb{flex:1;min-height:0;background:#111;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;user-select:none}
-#cpView .vb img{display:block;max-width:100%;max-height:100%;transition:transform .15s;transform-origin:center center}
+#cpView .vb img{display:block;max-width:100%;max-height:100%;transform-origin:center center;image-orientation:from-image}
 #cpView .vb.zoom{cursor:grab}
 #cpView .vb.zoom.drag{cursor:grabbing}
 #cpView .vb.zoom img{transition:none}
@@ -324,7 +324,7 @@ th{font-size:11px;font-weight:500;background:transparent}
 .cpNm{width:7.5em;font-size:12px;padding:2px 6px;border:1px solid var(--line);border-radius:6px;background:var(--input);color:var(--text);font:inherit;font-size:12px}
 .cpNm.ed{border-color:var(--accent);background:var(--accent-soft)}
 #cpView .out{font-size:12px;font-family:ui-monospace,Menlo,monospace;color:var(--muted);word-break:break-all}
-@media (min-width:1000px){#s-cphoto.cpvOpen{padding-right:calc(min(560px,46vw) + 4px)}}
+@media (min-width:1000px){#s-cphoto.cpxOpen{padding-right:calc(min(560px,46vw) + 4px)}}
 @media (max-width:760px){#cpView{top:0;right:0;bottom:0;width:100vw;border-radius:0}}
 </style>
 </head>
@@ -712,15 +712,15 @@ th{font-size:11px;font-weight:500;background:transparent}
     <p id="cpMsg" style="font-size:12px;color:var(--muted);margin:6px 0 0"></p>
     <div id="cpList" style="display:grid;gap:8px;margin-top:10px"></div>
     <div id="cpView" hidden role="dialog" aria-label="사진 보기">
-      <div class="vh"><span class="t" id="cpvT"></span>
-        <button type="button" class="b" id="cpvRot" title="오른쪽으로 90도 돌리기">↻ 회전</button>
-        <button type="button" class="b" id="cpvZoom" title="크게 보기 (끌어서 이동)">확대</button>
-        <button type="button" class="popX" id="cpvX" title="닫기 (Esc)" aria-label="닫기">×</button></div>
-      <div class="vb" id="cpvB"><img id="cpvImg" alt="택배사고 사진" draggable="false"></div>
+      <div class="vh"><span class="t" id="cpxT"></span>
+        <button type="button" class="b" id="cpxRot" title="오른쪽으로 90도 돌리기">↻ 회전</button>
+        <button type="button" class="b" id="cpxZoom" title="크게 보기 (끌어서 이동)">확대</button>
+        <button type="button" class="popX" id="cpxX" title="닫기 (Esc)" aria-label="닫기">×</button></div>
+      <div class="vb" id="cpxB"><img id="cpxImg" alt="택배사고 사진" draggable="false"></div>
       <div class="vf">
-        <div class="nav"><button type="button" class="b" id="cpvPrev" title="이전 (←)" aria-label="이전">‹</button><input id="cpvWb" placeholder="송장번호 입력" inputmode="numeric"><button type="button" class="b" id="cpvNext" title="다음 (→)" aria-label="다음">›</button></div>
-        <div class="inf" id="cpvInf"></div>
-        <div class="out" id="cpvOut"></div>
+        <div class="nav"><button type="button" class="b" id="cpxPrev" title="이전 (←)" aria-label="이전">‹</button><input id="cpxWb" placeholder="송장번호 입력" inputmode="numeric"><button type="button" class="b" id="cpxNext" title="다음 (→)" aria-label="다음">›</button></div>
+        <div class="inf" id="cpxInf"></div>
+        <div class="out" id="cpxOut"></div>
       </div>
     </div>
   </section>
@@ -5111,11 +5111,11 @@ th{font-size:11px;font-weight:500;background:transparent}
   }
   function cpRender(){
     cpNames(); cpCount(); var box=$("cpList"); box.textContent="";
-    if(!CP.length){ var e=document.createElement("div"); e.className="empty"; e.textContent="사진을 넣으면 여기에 보여요."; box.appendChild(e); cpvSync(); return; }
+    if(!CP.length){ var e=document.createElement("div"); e.className="empty"; e.textContent="사진을 넣으면 여기에 보여요."; box.appendChild(e); cpxSync(); return; }
     CP.forEach(function(x){
-      var row=document.createElement("div"); row.className="card"; row.style.cssText="margin:0;display:flex;gap:12px;align-items:center;padding:10px 12px"+(x.st==="need"||x.st==="err"?";outline:1px solid var(--warn)":x.st==="noord"?";outline:1px solid var(--red)":""); if(cpvCur===x){ row.style.outline="2px solid var(--accent)"; row.id="cpvRow"; }
+      var row=document.createElement("div"); row.className="card"; row.setAttribute("data-cp", x.id); row.style.cssText="margin:0;display:flex;gap:12px;align-items:center;padding:10px 12px"+(x.st==="need"||x.st==="err"?";outline:1px solid var(--warn)":x.st==="noord"?";outline:1px solid var(--red)":""); row.setAttribute("data-ol", row.style.outline||""); if(cpxCur===x){ row.style.outline="2px solid var(--accent)"; }
       var cb=document.createElement("input"); cb.type="checkbox"; cb.style.width="auto"; cb.checked=!!x.sel; cb.onchange=function(){ x.sel=cb.checked; cpCount(); };
-      var im=document.createElement("img"); im.src=x.url; im.alt="사진"; im.style.cssText="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;flex:none"; im.onclick=function(){ cpvOpen(x); };
+      var im=document.createElement("img"); if(x.th) im.src=x.th; im.setAttribute("data-th", x.id); im.alt="사진"; im.decoding="async"; im.style.cssText="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;flex:none"; im.onclick=function(){ cpxOpen(x); };
       var mid=document.createElement("div"); mid.style.cssText="flex:1;min-width:0";
       var fn=document.createElement("div"); fn.style.cssText="font-size:11px;color:var(--muted)"; fn.textContent=x.file.name;
       var line=document.createElement("div"); line.style.cssText="display:flex;gap:8px;align-items:center;margin:3px 0";
@@ -5129,10 +5129,21 @@ th{font-size:11px;font-weight:500;background:transparent}
       mid.appendChild(fn); mid.appendChild(line); mid.appendChild(info);
       var out=document.createElement("div"); out.style.cssText="font-size:12px;font-family:ui-monospace,Menlo,monospace;color:var(--muted);text-align:right;max-width:40%;word-break:break-all"; out.textContent=x.out?"→ "+x.out:"";
       var del=document.createElement("button"); del.type="button"; del.className="b"; del.textContent="×"; del.title="빼기"; del.style.cssText="padding:2px 9px";
-      del.onclick=function(){ if(cpvCur===x){ var i=CP.indexOf(x); cpvCur=CP[i+1]||CP[i-1]||null; cpvReset(); } URL.revokeObjectURL(x.url); CP=CP.filter(function(y){ return y!==x; }); cpRender(); };
+      del.onclick=function(){ if(cpxCur===x){ var i=CP.indexOf(x); cpxCur=CP[i+1]||CP[i-1]||null; cpxReset(); } URL.revokeObjectURL(x.url); CP=CP.filter(function(y){ return y!==x; }); cpRender(); };
       row.appendChild(cb); row.appendChild(im); row.appendChild(mid); row.appendChild(out); row.appendChild(del); box.appendChild(row);
     });
-    cpvSync();
+    cpxSync();
+  }
+  // 목록용 작은 썸네일: 원본 사진을 한 번만 풀어 128px로 줄여 둠
+  var cpThQ=[], cpThBusy=false;
+  function cpThumb(x){ cpThQ.push(x); cpThNext(); }
+  function cpThNext(){
+    if(cpThBusy) return; var x=cpThQ.shift(); if(!x) return; cpThBusy=true;
+    function done(src){ x.th=src; var im=document.querySelector('#cpList img[data-th="'+x.id+'"]'); if(im) im.src=src; cpThBusy=false; setTimeout(cpThNext,0); }
+    var img=new Image(); img.decoding="async";
+    img.onload=function(){ try{ var w=img.naturalWidth, h=img.naturalHeight, k=128/Math.min(w,h), cv=document.createElement("canvas"), c=cv.getContext&&cv.getContext("2d");
+      if(!c||!w){ done(x.url); return; } k=Math.min(1,k); cv.width=Math.max(1,Math.round(w*k)); cv.height=Math.max(1,Math.round(h*k)); c.drawImage(img,0,0,cv.width,cv.height); done(cv.toDataURL("image/jpeg",0.8)); }catch(e){ done(x.url); } };
+    img.onerror=function(){ done(x.url); }; img.src=x.url;
   }
   function cpRead(x){
     if(!cpSample){ x.st="need"; return Promise.resolve(); }
@@ -5153,7 +5164,7 @@ th{font-size:11px;font-weight:500;background:transparent}
   }
   function cpAdd(files){
     var n=0; Array.prototype.forEach.call(files||[], function(f){ if(!/^image\//.test(f.type) && !/\.(jpe?g|png|webp|heic|gif)$/i.test(f.name)) return;
-      CP.push({id:++cpSeq, file:f, url:URL.createObjectURL(f), wb:"", st:cpSample?"wait":"need", info:null, sel:false}); n++; });
+      var it={id:++cpSeq, file:f, url:URL.createObjectURL(f), wb:"", st:cpSample?"wait":"need", info:null, sel:false}; CP.push(it); cpThumb(it); n++; });
     if(!n){ $("cpMsg").textContent="사진 파일만 넣을 수 있어요."; return; }
     $("cpMsg").textContent=cpSample?"":"사진 읽기를 쓸 수 없어 송장번호를 직접 입력해야 해요.";
     cpRender(); cpQueue();
@@ -5185,51 +5196,54 @@ th{font-size:11px;font-weight:500;background:transparent}
   $("cpSaveSel").onclick=function(){ cpSave(CP.filter(function(x){ return x.sel; }), false); };
   $("cpZip").onclick=function(){ cpSave(CP, true); };
   // 옆 패널 사진 보기 (회전 · 확대 · 이전/다음)
-  var cpvCur=null, cpvRot=0, cpvZ=1, cpvTx=0, cpvTy=0;
-  function cpvApply(){
-    var b=$("cpvB"), im=$("cpvImg"), odd=cpvRot%180!==0;
+  var cpxCur=null, cpxRot=0, cpxZ=1, cpxTx=0, cpxTy=0;
+  function cpxApply(){
+    var b=$("cpxB"), im=$("cpxImg"), odd=cpxRot%180!==0;
     im.style.maxWidth=odd?b.clientHeight+"px":"100%"; im.style.maxHeight=odd?b.clientWidth+"px":"100%";
-    im.style.transform="translate("+cpvTx+"px,"+cpvTy+"px) scale("+cpvZ+") rotate("+cpvRot+"deg)";
-    b.classList.toggle("zoom", cpvZ>1); $("cpvZoom").textContent=cpvZ>1?"맞춤":"확대";
+    im.style.transform="translate("+cpxTx+"px,"+cpxTy+"px) scale("+cpxZ+") rotate("+cpxRot+"deg)";
+    b.classList.toggle("zoom", cpxZ>1); $("cpxZoom").textContent=cpxZ>1?"맞춤":"확대";
   }
-  function cpvReset(){ cpvRot=0; cpvZ=1; cpvTx=0; cpvTy=0; }
-  function cpvOpen(x){ if(cpvCur!==x) cpvReset(); cpvCur=x; $("cpView").hidden=false; $("s-cphoto").classList.add("cpvOpen"); cpRender();
-    var r=$("cpvRow"); if(r && r.scrollIntoView) r.scrollIntoView({block:"nearest"}); }
-  function cpvClose(){ cpvCur=null; $("cpView").hidden=true; $("s-cphoto").classList.remove("cpvOpen"); cpRender(); }
-  function cpvGo(d){ if(!cpvCur) return; var i=CP.indexOf(cpvCur); if(i<0) return; var j=i+d; if(j<0||j>=CP.length) return; cpvOpen(CP[j]); }
-  function cpvSync(){
-    if(!cpvCur) return; var i=CP.indexOf(cpvCur);
-    if(i<0){ cpvCur=null; $("cpView").hidden=true; $("s-cphoto").classList.remove("cpvOpen"); return; }
-    var x=cpvCur, im=$("cpvImg"); if(im.getAttribute("src")!==x.url) im.src=x.url;
-    $("cpvT").textContent=(i+1)+" / "+CP.length+" · "+x.file.name;
-    var w=$("cpvWb"); if(document.activeElement!==w) w.value=x.wb||"";
-    $("cpvPrev").disabled=i===0; $("cpvNext").disabled=i===CP.length-1;
-    var inf=$("cpvInf"); if(!(document.activeElement && document.activeElement.parentNode===inf)) cpInfo(x, inf, cpRender);
-    $("cpvOut").textContent=x.out?"→ "+x.out:"";
-    cpvApply();
+  function cpxReset(){ cpxRot=0; cpxZ=1; cpxTx=0; cpxTy=0; }
+  function cpxMark(){ var cur=null; Array.prototype.forEach.call(document.querySelectorAll("#cpList [data-cp]"), function(r){ var on=cpxCur && String(cpxCur.id)===r.getAttribute("data-cp"); r.style.outline=on?"2px solid var(--accent)":(r.getAttribute("data-ol")||""); if(on) cur=r; }); return cur; }
+  function cpxPre(x){ if(!x || x.pre) return; x.pre=new Image(); x.pre.decoding="async"; x.pre.src=x.url; if(x.pre.decode) x.pre.decode().catch(function(){}); }
+  function cpxOpen(x){ if(cpxCur!==x) cpxReset(); cpxCur=x; $("cpView").hidden=false; $("s-cphoto").classList.add("cpxOpen"); cpxSync();
+    var r=cpxMark(); if(r && r.scrollIntoView) r.scrollIntoView({block:"nearest"});
+    var i=CP.indexOf(x); cpxPre(CP[i+1]); cpxPre(CP[i-1]); }
+  function cpxClose(){ cpxCur=null; $("cpView").hidden=true; $("s-cphoto").classList.remove("cpxOpen"); cpxMark(); }
+  function cpxGo(d){ if(!cpxCur) return; var i=CP.indexOf(cpxCur); if(i<0) return; var j=i+d; if(j<0||j>=CP.length) return; cpxOpen(CP[j]); }
+  function cpxSync(){
+    if(!cpxCur) return; var i=CP.indexOf(cpxCur);
+    if(i<0){ cpxCur=null; $("cpView").hidden=true; $("s-cphoto").classList.remove("cpxOpen"); return; }
+    var x=cpxCur, im=$("cpxImg"); if(im.getAttribute("src")!==x.url){ im.decoding="async"; im.src=x.url; }
+    $("cpxT").textContent=(i+1)+" / "+CP.length+" · "+x.file.name;
+    var w=$("cpxWb"); if(document.activeElement!==w) w.value=x.wb||"";
+    $("cpxPrev").disabled=i===0; $("cpxNext").disabled=i===CP.length-1;
+    var inf=$("cpxInf"); if(!(document.activeElement && document.activeElement.parentNode===inf)) cpInfo(x, inf, cpRender);
+    $("cpxOut").textContent=x.out?"→ "+x.out:"";
+    cpxApply();
   }
-  $("cpvX").onclick=cpvClose;
-  $("cpvPrev").onclick=function(){ cpvGo(-1); };
-  $("cpvNext").onclick=function(){ cpvGo(1); };
-  $("cpvRot").onclick=function(){ cpvRot=(cpvRot+90)%360; cpvTx=0; cpvTy=0; cpvApply(); };
-  $("cpvZoom").onclick=function(){ cpvZ=cpvZ>1?1:2.5; cpvTx=0; cpvTy=0; cpvApply(); };
-  $("cpvImg").addEventListener("load", cpvApply);
-  $("cpvImg").addEventListener("dblclick", function(){ $("cpvZoom").onclick(); });
-  $("cpvWb").onchange=function(){ var x=cpvCur; if(!x) return; x.wb=this.value.replace(/\D/g,""); x.manual=true; x.nm=null; cpLookup(x).then(cpRender); cpRender(); };
-  $("cpvWb").onkeydown=function(ev){ if(ev.key==="Enter"){ ev.preventDefault(); this.blur(); } };
-  (function(){ var b=$("cpvB"), sx=0, sy=0, on=false;
-    b.addEventListener("pointerdown", function(e){ if(cpvZ<=1) return; on=true; sx=e.clientX-cpvTx; sy=e.clientY-cpvTy; b.classList.add("drag"); if(b.setPointerCapture) b.setPointerCapture(e.pointerId); });
-    b.addEventListener("pointermove", function(e){ if(!on) return; cpvTx=e.clientX-sx; cpvTy=e.clientY-sy; cpvApply(); });
+  $("cpxX").onclick=cpxClose;
+  $("cpxPrev").onclick=function(){ cpxGo(-1); };
+  $("cpxNext").onclick=function(){ cpxGo(1); };
+  $("cpxRot").onclick=function(){ cpxRot=(cpxRot+90)%360; cpxTx=0; cpxTy=0; cpxApply(); };
+  $("cpxZoom").onclick=function(){ cpxZ=cpxZ>1?1:2.5; cpxTx=0; cpxTy=0; cpxApply(); };
+  $("cpxImg").addEventListener("load", cpxApply);
+  $("cpxImg").addEventListener("dblclick", function(){ $("cpxZoom").onclick(); });
+  $("cpxWb").onchange=function(){ var x=cpxCur; if(!x) return; x.wb=this.value.replace(/\D/g,""); x.manual=true; x.nm=null; cpLookup(x).then(cpRender); cpRender(); };
+  $("cpxWb").onkeydown=function(ev){ if(ev.key==="Enter"){ ev.preventDefault(); this.blur(); } };
+  (function(){ var b=$("cpxB"), sx=0, sy=0, on=false;
+    b.addEventListener("pointerdown", function(e){ if(cpxZ<=1) return; on=true; sx=e.clientX-cpxTx; sy=e.clientY-cpxTy; b.classList.add("drag"); if(b.setPointerCapture) b.setPointerCapture(e.pointerId); });
+    b.addEventListener("pointermove", function(e){ if(!on) return; cpxTx=e.clientX-sx; cpxTy=e.clientY-sy; cpxApply(); });
     ["pointerup","pointercancel"].forEach(function(t){ b.addEventListener(t, function(){ on=false; b.classList.remove("drag"); }); });
-    b.addEventListener("wheel", function(e){ if(!cpvCur) return; e.preventDefault(); cpvZ=Math.min(6, Math.max(1, cpvZ*(e.deltaY<0?1.2:1/1.2))); if(cpvZ<=1.01){ cpvZ=1; cpvTx=0; cpvTy=0; } cpvApply(); }, {passive:false});
+    b.addEventListener("wheel", function(e){ if(!cpxCur) return; e.preventDefault(); cpxZ=Math.min(6, Math.max(1, cpxZ*(e.deltaY<0?1.2:1/1.2))); if(cpxZ<=1.01){ cpxZ=1; cpxTx=0; cpxTy=0; } cpxApply(); }, {passive:false});
   })();
-  window.addEventListener("resize", function(){ if(cpvCur) cpvApply(); });
+  window.addEventListener("resize", function(){ if(cpxCur) cpxApply(); });
   document.addEventListener("keydown", function(e){
-    if(!cpvCur || $("s-cphoto").hidden) return;
+    if(!cpxCur || $("s-cphoto").hidden) return;
     var t=e.target, typing=t && (t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable);
-    if(e.key==="Escape"){ e.preventDefault(); cpvClose(); return; }
+    if(e.key==="Escape"){ e.preventDefault(); cpxClose(); return; }
     if(typing) return;
-    if(e.key==="ArrowLeft"){ e.preventDefault(); cpvGo(-1); } else if(e.key==="ArrowRight"){ e.preventDefault(); cpvGo(1); }
+    if(e.key==="ArrowLeft"){ e.preventDefault(); cpxGo(-1); } else if(e.key==="ArrowRight"){ e.preventDefault(); cpxGo(1); }
   });
   cpRender();
   // ---------- 착불 택배비 (지출결의서 + 마감 반품) ----------
