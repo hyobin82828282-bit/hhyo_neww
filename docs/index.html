@@ -307,6 +307,23 @@ th{font-size:11px;font-weight:500;background:transparent}
 .pvT td.sel{outline:2px solid #2563eb;outline-offset:-2px}
 .pvLg{display:inline-block;width:10px;height:10px;border:1px solid #ccc;vertical-align:-1px;margin:0 2px 0 6px}
 .pvLg.f{background:#f6f7fb}.pvLg.ed{background:#fff3b0}
+#cpView{position:fixed;top:12px;right:12px;bottom:12px;width:min(560px,46vw);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);display:flex;flex-direction:column;z-index:60;overflow:hidden}
+#cpView[hidden]{display:none}
+#cpView .vh{display:flex;align-items:center;gap:6px;padding:10px 12px;border-bottom:1px solid var(--line)}
+#cpView .vh .t{flex:1;min-width:0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#cpView .vb{flex:1;min-height:0;background:#111;position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;user-select:none}
+#cpView .vb img{display:block;max-width:100%;max-height:100%;transition:transform .15s;transform-origin:center center}
+#cpView .vb.zoom{cursor:grab}
+#cpView .vb.zoom.drag{cursor:grabbing}
+#cpView .vb.zoom img{transition:none}
+#cpView .vf{padding:10px 12px;border-top:1px solid var(--line);display:grid;gap:6px}
+#cpView .nav{display:flex;gap:8px;align-items:center}
+#cpView .nav button{flex:none;width:34px;height:38px;padding:0;font-size:18px}
+#cpView .nav input{flex:1;min-width:0;font-family:ui-monospace,Menlo,monospace;font-size:16px;font-weight:600;padding:7px 10px}
+#cpView .inf{font-size:12px;min-height:18px}
+#cpView .out{font-size:12px;font-family:ui-monospace,Menlo,monospace;color:var(--muted);word-break:break-all}
+@media (min-width:1000px){#s-cphoto.cpvOpen{padding-right:calc(min(560px,46vw) + 4px)}}
+@media (max-width:760px){#cpView{top:0;right:0;bottom:0;width:100vw;border-radius:0}}
 </style>
 </head>
 <body>
@@ -692,6 +709,18 @@ th{font-size:11px;font-weight:500;background:transparent}
     </div>
     <p id="cpMsg" style="font-size:12px;color:var(--muted);margin:6px 0 0"></p>
     <div id="cpList" style="display:grid;gap:8px;margin-top:10px"></div>
+    <div id="cpView" hidden role="dialog" aria-label="사진 보기">
+      <div class="vh"><span class="t" id="cpvT"></span>
+        <button type="button" class="b" id="cpvRot" title="오른쪽으로 90도 돌리기">↻ 회전</button>
+        <button type="button" class="b" id="cpvZoom" title="크게 보기 (끌어서 이동)">확대</button>
+        <button type="button" class="popX" id="cpvX" title="닫기 (Esc)" aria-label="닫기">×</button></div>
+      <div class="vb" id="cpvB"><img id="cpvImg" alt="택배사고 사진" draggable="false"></div>
+      <div class="vf">
+        <div class="nav"><button type="button" class="b" id="cpvPrev" title="이전 (←)" aria-label="이전">‹</button><input id="cpvWb" placeholder="송장번호 입력" inputmode="numeric"><button type="button" class="b" id="cpvNext" title="다음 (→)" aria-label="다음">›</button></div>
+        <div class="inf" id="cpvInf"></div>
+        <div class="out" id="cpvOut"></div>
+      </div>
+    </div>
   </section>
 
   <section class="screen" id="s-claim-stat" hidden>
@@ -5049,11 +5078,11 @@ th{font-size:11px;font-weight:500;background:transparent}
   }
   function cpRender(){
     cpNames(); cpCount(); var box=$("cpList"); box.textContent="";
-    if(!CP.length){ var e=document.createElement("div"); e.className="empty"; e.textContent="사진을 넣으면 여기에 보여요."; box.appendChild(e); return; }
+    if(!CP.length){ var e=document.createElement("div"); e.className="empty"; e.textContent="사진을 넣으면 여기에 보여요."; box.appendChild(e); cpvSync(); return; }
     CP.forEach(function(x){
-      var row=document.createElement("div"); row.className="card"; row.style.cssText="margin:0;display:flex;gap:12px;align-items:center;padding:10px 12px"+(x.st==="need"||x.st==="err"?";outline:1px solid var(--warn)":x.st==="noord"?";outline:1px solid var(--red)":"");
+      var row=document.createElement("div"); row.className="card"; row.style.cssText="margin:0;display:flex;gap:12px;align-items:center;padding:10px 12px"+(x.st==="need"||x.st==="err"?";outline:1px solid var(--warn)":x.st==="noord"?";outline:1px solid var(--red)":""); if(cpvCur===x){ row.style.outline="2px solid var(--accent)"; row.id="cpvRow"; }
       var cb=document.createElement("input"); cb.type="checkbox"; cb.style.width="auto"; cb.checked=!!x.sel; cb.onchange=function(){ x.sel=cb.checked; cpCount(); };
-      var im=document.createElement("img"); im.src=x.url; im.alt="사진"; im.style.cssText="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;flex:none"; im.onclick=function(){ window.open(x.url); };
+      var im=document.createElement("img"); im.src=x.url; im.alt="사진"; im.style.cssText="width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:zoom-in;flex:none"; im.onclick=function(){ cpvOpen(x); };
       var mid=document.createElement("div"); mid.style.cssText="flex:1;min-width:0";
       var fn=document.createElement("div"); fn.style.cssText="font-size:11px;color:var(--muted)"; fn.textContent=x.file.name;
       var line=document.createElement("div"); line.style.cssText="display:flex;gap:8px;align-items:center;margin:3px 0";
@@ -5068,9 +5097,10 @@ th{font-size:11px;font-weight:500;background:transparent}
       mid.appendChild(fn); mid.appendChild(line); mid.appendChild(info);
       var out=document.createElement("div"); out.style.cssText="font-size:12px;font-family:ui-monospace,Menlo,monospace;color:var(--muted);text-align:right;max-width:40%;word-break:break-all"; out.textContent=x.out?"→ "+x.out:"";
       var del=document.createElement("button"); del.type="button"; del.className="b"; del.textContent="×"; del.title="빼기"; del.style.cssText="padding:2px 9px";
-      del.onclick=function(){ URL.revokeObjectURL(x.url); CP=CP.filter(function(y){ return y!==x; }); cpRender(); };
+      del.onclick=function(){ if(cpvCur===x){ var i=CP.indexOf(x); cpvCur=CP[i+1]||CP[i-1]||null; cpvReset(); } URL.revokeObjectURL(x.url); CP=CP.filter(function(y){ return y!==x; }); cpRender(); };
       row.appendChild(cb); row.appendChild(im); row.appendChild(mid); row.appendChild(out); row.appendChild(del); box.appendChild(row);
     });
+    cpvSync();
   }
   function cpRead(x){
     if(!cpSample){ x.st="need"; return Promise.resolve(); }
@@ -5122,6 +5152,55 @@ th{font-size:11px;font-weight:500;background:transparent}
   }
   $("cpSaveSel").onclick=function(){ cpSave(CP.filter(function(x){ return x.sel; }), false); };
   $("cpZip").onclick=function(){ cpSave(CP, true); };
+  // 옆 패널 사진 보기 (회전 · 확대 · 이전/다음)
+  var cpvCur=null, cpvRot=0, cpvZ=1, cpvTx=0, cpvTy=0;
+  function cpvApply(){
+    var b=$("cpvB"), im=$("cpvImg"), odd=cpvRot%180!==0;
+    im.style.maxWidth=odd?b.clientHeight+"px":"100%"; im.style.maxHeight=odd?b.clientWidth+"px":"100%";
+    im.style.transform="translate("+cpvTx+"px,"+cpvTy+"px) scale("+cpvZ+") rotate("+cpvRot+"deg)";
+    b.classList.toggle("zoom", cpvZ>1); $("cpvZoom").textContent=cpvZ>1?"맞춤":"확대";
+  }
+  function cpvReset(){ cpvRot=0; cpvZ=1; cpvTx=0; cpvTy=0; }
+  function cpvOpen(x){ if(cpvCur!==x) cpvReset(); cpvCur=x; $("cpView").hidden=false; $("s-cphoto").classList.add("cpvOpen"); cpRender();
+    var r=$("cpvRow"); if(r && r.scrollIntoView) r.scrollIntoView({block:"nearest"}); }
+  function cpvClose(){ cpvCur=null; $("cpView").hidden=true; $("s-cphoto").classList.remove("cpvOpen"); cpRender(); }
+  function cpvGo(d){ if(!cpvCur) return; var i=CP.indexOf(cpvCur); if(i<0) return; var j=i+d; if(j<0||j>=CP.length) return; cpvOpen(CP[j]); }
+  function cpvSync(){
+    if(!cpvCur) return; var i=CP.indexOf(cpvCur);
+    if(i<0){ cpvCur=null; $("cpView").hidden=true; $("s-cphoto").classList.remove("cpvOpen"); return; }
+    var x=cpvCur, im=$("cpvImg"); if(im.getAttribute("src")!==x.url) im.src=x.url;
+    $("cpvT").textContent=(i+1)+" / "+CP.length+" · "+x.file.name;
+    var w=$("cpvWb"); if(document.activeElement!==w) w.value=x.wb||"";
+    $("cpvPrev").disabled=i===0; $("cpvNext").disabled=i===CP.length-1;
+    var inf=$("cpvInf");
+    if(x.info){ var it=x.info.it||[]; inf.style.color=""; inf.textContent=[x.info.n, x.info.m, x.info.s?md(x.info.s)+(x.info.oms?" 주문":" 출고"):"", it.length?it[0]+(it.length>1?" 외 "+(it.length-1):""):""].filter(Boolean).join(" · "); }
+    else { inf.style.color=x.st==="noord"?"var(--red)":"var(--muted)"; inf.textContent=x.st==="noord"?"통합내역에 없는 송장이에요.":x.st==="read"?"읽는 중…":x.st==="look"?"조회 중…":"송장번호를 입력하면 수취인명이 나와요"; }
+    $("cpvOut").textContent=x.out?"→ "+x.out:"";
+    cpvApply();
+  }
+  $("cpvX").onclick=cpvClose;
+  $("cpvPrev").onclick=function(){ cpvGo(-1); };
+  $("cpvNext").onclick=function(){ cpvGo(1); };
+  $("cpvRot").onclick=function(){ cpvRot=(cpvRot+90)%360; cpvTx=0; cpvTy=0; cpvApply(); };
+  $("cpvZoom").onclick=function(){ cpvZ=cpvZ>1?1:2.5; cpvTx=0; cpvTy=0; cpvApply(); };
+  $("cpvImg").addEventListener("load", cpvApply);
+  $("cpvImg").addEventListener("dblclick", function(){ $("cpvZoom").onclick(); });
+  $("cpvWb").onchange=function(){ var x=cpvCur; if(!x) return; x.wb=this.value.replace(/\D/g,""); x.manual=true; cpLookup(x).then(cpRender); cpRender(); };
+  $("cpvWb").onkeydown=function(ev){ if(ev.key==="Enter"){ ev.preventDefault(); this.blur(); } };
+  (function(){ var b=$("cpvB"), sx=0, sy=0, on=false;
+    b.addEventListener("pointerdown", function(e){ if(cpvZ<=1) return; on=true; sx=e.clientX-cpvTx; sy=e.clientY-cpvTy; b.classList.add("drag"); if(b.setPointerCapture) b.setPointerCapture(e.pointerId); });
+    b.addEventListener("pointermove", function(e){ if(!on) return; cpvTx=e.clientX-sx; cpvTy=e.clientY-sy; cpvApply(); });
+    ["pointerup","pointercancel"].forEach(function(t){ b.addEventListener(t, function(){ on=false; b.classList.remove("drag"); }); });
+    b.addEventListener("wheel", function(e){ if(!cpvCur) return; e.preventDefault(); cpvZ=Math.min(6, Math.max(1, cpvZ*(e.deltaY<0?1.2:1/1.2))); if(cpvZ<=1.01){ cpvZ=1; cpvTx=0; cpvTy=0; } cpvApply(); }, {passive:false});
+  })();
+  window.addEventListener("resize", function(){ if(cpvCur) cpvApply(); });
+  document.addEventListener("keydown", function(e){
+    if(!cpvCur || $("s-cphoto").hidden) return;
+    var t=e.target, typing=t && (t.tagName==="INPUT"||t.tagName==="TEXTAREA"||t.tagName==="SELECT"||t.isContentEditable);
+    if(e.key==="Escape"){ e.preventDefault(); cpvClose(); return; }
+    if(typing) return;
+    if(e.key==="ArrowLeft"){ e.preventDefault(); cpvGo(-1); } else if(e.key==="ArrowRight"){ e.preventDefault(); cpvGo(1); }
+  });
   cpRender();
   // ---------- 착불 택배비 (지출결의서 + 마감 반품) ----------
   var codRows=[], codPhotos=[], codEditing=null, codPhotoUnsub=null, codPhotoMon="", codPhotoDay="";
