@@ -860,16 +860,18 @@ th{font-size:11px;font-weight:500;background:transparent}
       <label>임박 기준(일)<input type="number" id="nrDays" min="1" step="1" value="7"></label>
       <label>창고 코드<input id="nrWh" value="통합기본" style="width:110px"></label>
       <label>이동 후 로케이션<input id="nrToLoc" value="EE-01-01" style="width:110px"></label>
-      <label>보기<select id="nrView"><option value="">임박 + 기한 지남</option><option value="near">임박만</option><option value="over">기한 지남만</option></select></label>
+      <label>보기<select id="nrView"><option value="">임박 + 기한 지남</option><option value="near">임박만</option><option value="over">기한 지남만</option><option value="ng">불용(임박)만</option></select></label>
     </div>
     <div class="kpis">
       <div class="kpi"><small>🚨 기한 지남</small><b id="nrK1">0</b></div>
       <div class="kpi"><small>🔥 7일 이내</small><b id="nrK2">0</b></div>
       <div class="kpi"><small>⏰ 기준일 이내</small><b id="nrK3">0</b></div>
+      <div class="kpi"><small>🏷️ 불용(임박)</small><b id="nrK5">0</b><span id="nrK5s" style="display:block;font-size:11px;color:#c25e00"></span></div>
       <div class="kpi"><small>📦 대상 수량</small><b id="nrK4">0</b></div>
     </div>
+    <p style="font-size:12px;color:var(--muted);margin:-4px 0 8px">🏷️ 재고상태가 불용(임박)인 재고는 소비기한과 상관없이 함께 보여요. 로케이션이 '이동 후 로케이션'과 다르면 <b style="color:#c25e00">셀 이동 필요</b>로 표시돼요.</p>
     <div class="card"><div class="scroll"><table style="min-width:760px">
-      <thead><tr><th>D-day</th><th>소비기한</th><th>품목코드</th><th>상품명</th><th>온도</th><th>로케이션</th><th>재고상태</th><th>가용</th></tr></thead>
+      <thead><tr><th>D-day</th><th>소비기한</th><th>품목코드</th><th>상품명</th><th>온도</th><th>로케이션</th><th>재고상태</th><th title="임박은 가용수량, 불용(임박)은 재고수량">수량</th></tr></thead>
       <tbody id="nrBody"></tbody>
     </table></div></div>
   </section>
@@ -3677,18 +3679,24 @@ th{font-size:11px;font-weight:500;background:transparent}
     }).catch(function(err){ console.error(err); msg.textContent="재고현황을 읽거나 저장하지 못했어요. 파일과 편집 권한을 확인해 주세요."; })
       .then(function(){ $("itPick").disabled=false; });
   });
-  ["nrQ","nrTemp","nrDays","nrView"].forEach(function(id){ $(id).addEventListener("input", renderIt); $(id).addEventListener("change", renderIt); });
+  ["nrQ","nrTemp","nrDays","nrView","nrToLoc"].forEach(function(id){ $(id).addEventListener("input", renderIt); $(id).addEventListener("change", renderIt); });
+  // 재고상태가 불용(임박)인 재고: 소비기한·가용수량과 상관없이 임박재고 화면에 함께 표시 (셀 이동을 안 했을 수 있어서)
+  function itNg(x){ return /불용\s*\(\s*임박\s*\)/.test(String(x.st||"")); }
+  function nrNeedMove(x){ var to=($("nrToLoc").value||"").trim().toUpperCase(), l=String(x.l||"").trim().toUpperCase(); return !!to && l!==to; }
+  function nrQty(it){ return it.ng?(Number(it.x.q)||Number(it.x.a)||0):(Number(it.x.a)||0); }
   function nearList(){
     var q=$("nrQ").value.trim().toLowerCase(), tp=$("nrTemp").value, v=$("nrView").value, N=Math.max(1,Number($("nrDays").value)||7), out=[];
     var src=IT.meta&&IT.meta.at==="저장 중"?IT:nearSrc();
     src.rows.forEach(function(x){
-      if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return;
-      var d=itDday(x.e); if(d==null || d>N) return;
-      if(v==="near" && d<0) return; if(v==="over" && d>=0) return;
+      var ng=itNg(x), d;
+      if(ng){ if(!(Number(x.q)||0) && !(Number(x.a)||0)) return; d=(x.e && x.e.slice(0,4)!=="2999")?itDday(x.e):null; }
+      else { if(!x.ok || !x.e || x.e.slice(0,4)==="2999") return; d=itDday(x.e); if(d==null || d>N) return; }
+      if(v==="ng" && !ng) return;
+      if(v==="near" && (d==null || d<0)) return; if(v==="over" && (d==null || d>=0)) return;
       var t=itTemp(x.n,x.z,x.c); if(tp && t!==tp) return;
       if(q && ((x.c||"")+" "+(x.n||"")+" "+(x.l||"")).toLowerCase().indexOf(q)<0) return;
-      out.push({d:d, x:x, t:t}); });
-    out.sort(function(a,b){ return a.d-b.d || String(a.x.c).localeCompare(String(b.x.c)); });
+      out.push({d:d, x:x, t:t, ng:ng, mv:ng && nrNeedMove(x)}); });
+    out.sort(function(a,b){ var da=a.d==null?1e9:a.d, db=b.d==null?1e9:b.d; return da-db || String(a.x.c).localeCompare(String(b.x.c)); });
     return {list:out, N:N};
   }
   // 홈 바로 가기 '임박재고' 건수 (임박재고 화면 필터와 상관없이 7일 이내 + 기한 지남)
@@ -3734,19 +3742,27 @@ th{font-size:11px;font-weight:500;background:transparent}
     try{ renderHomeNear(); }catch(e){ console.error(e); }
     try{ nearNotify(); }catch(e){ console.error(e); }
     var r=nearList(), N=r.N, tb=$("nrBody"); tb.textContent="";
-    var o=0, w7=0, wn=0, tq=0; r.list.forEach(function(it){ tq+=Number(it.x.a)||0; if(it.d<0) o++; else if(it.d<=7) w7++; else wn++; });
+    var o=0, w7=0, wn=0, tq=0, ngN=0, mvN=0; r.list.forEach(function(it){ tq+=nrQty(it); if(it.ng){ ngN++; if(it.mv) mvN++; return; } if(it.d<0) o++; else if(it.d<=7) w7++; else wn++; });
     $("nrK1").textContent=itFmt(o); $("nrK2").textContent=itFmt(w7); $("nrK3").textContent=itFmt(wn); $("nrK4").textContent=itFmt(tq);
+    $("nrK5").textContent=itFmt(ngN); $("nrK5s").textContent=mvN?"셀 이동 필요 "+itFmt(mvN):"";
     var src=IT.meta&&IT.meta.at==="저장 중"?IT:nearSrc(), m=src.meta; $("itDel").hidden=!IT.manual; $("nrInfo").textContent=m?"📄 "+(m.name||"")+" · "+(m.at||"")+" 기준 · "+itFmt(m.n)+"줄":"";
     if(!r.list.length){ var tr=document.createElement("tr"), td=document.createElement("td"); td.colSpan=8; td.style.cssText="text-align:center;color:var(--muted);padding:24px"; td.textContent=src.rows.length?"임박한 재고가 없어요 🎉":"재고현황을 올리면 임박 재고가 보여요."; tr.appendChild(td); tb.appendChild(tr); return; }
     r.list.forEach(function(it){ var x=it.x, tr=document.createElement("tr");
+      if(it.ng) tr.style.background="rgba(175,82,222,.07)";
       var td=document.createElement("td"); td.appendChild(itDcell(it.d,N)); tr.appendChild(td);
-      [x.e, x.c, x.n||"", it.t, x.l||"-", x.st||"", itFmt(x.a)].forEach(function(v,i){ var c=document.createElement("td"); c.textContent=v; if(i===6) c.style.textAlign="right"; tr.appendChild(c); });
+      [x.e||"-", x.c, x.n||"", it.t, x.l||"-", x.st||"", itFmt(nrQty(it))].forEach(function(v,i){ var c=document.createElement("td"); c.textContent=v; if(i===6) c.style.textAlign="right";
+        if(it.ng && i===5){ c.textContent=""; var b=document.createElement("span"); b.textContent="🏷️ "+(x.st||"불용(임박)");
+          b.style.cssText="display:inline-block;padding:1px 8px;border-radius:999px;font-size:12px;font-weight:600;background:rgba(175,82,222,.15);color:#8944ab"; c.appendChild(b);
+          if(it.mv){ var m=document.createElement("span"); m.textContent="셀 이동 필요"; m.title="로케이션이 이동 후 로케이션("+($("nrToLoc").value||"").trim()+")과 달라요";
+            m.style.cssText="display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:600;background:rgba(255,149,0,.18);color:#c25e00"; c.appendChild(m); } }
+        if(it.ng && i===6) c.title="불용 재고라 재고수량으로 보여요";
+        tr.appendChild(c); });
       tb.appendChild(tr); });
   }
   $("nrXlsx").onclick=function(){
     if(!dl) return; var r=nearList();
-    var head=["D-day","소비기한","품목코드","상품명","온도","로케이션","재고상태","가용","로트번호","배치번호"];
-    var body=r.list.map(function(it){ var x=it.x; return [it.d<0?"D+"+(-it.d):it.d===0?"D-day":"D-"+it.d, x.e, x.c, x.n||"", it.t, x.l||"", x.st||"", Number(x.a)||0, x.lot||"", x.b||""]; });
+    var head=["D-day","소비기한","품목코드","상품명","온도","로케이션","재고상태","수량","로트번호","배치번호","구분","셀 이동"];
+    var body=r.list.map(function(it){ var x=it.x; return [it.d==null?"-":it.d<0?"D+"+(-it.d):it.d===0?"D-day":"D-"+it.d, x.e||"", x.c, x.n||"", it.t, x.l||"", x.st||"", nrQty(it), x.lot||"", x.b||"", it.ng?"불용(임박)":"임박", it.mv?"필요":""]; });
     var d=new Date(), ds=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
     Promise.resolve(dl.save({filename:"임박재고_"+ds+".xlsx", data:makeXlsx([{name:"임박재고", rows:[head].concat(body)}])})).catch(function(){});
   };
@@ -3760,7 +3776,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     var m=st.match(/\(([^)]+)\)/), k=m?m[1]:st.replace(/^불용/,""); return TRNSF_ST[k]||TRNSF_ST[st]||""; }
   function trnsfRows(list, wh, toLoc){
     var rows=[], miss=[];
-    list.forEach(function(it){ var x=it.x, q=Number(x.a)||0; if(q<=0) return;
+    list.forEach(function(it){ if(it.ng) return; var x=it.x, q=Number(x.a)||0; if(q<=0) return;
       var r=[wh||x.wh||"", x.c2||x.c||"", x.mf||"", x.e||"", x.b||"", x.lot||"", x.ind||"", q, trnsfStCode(x.st), "04", x.l||"", toLoc||"", "99", "소비기한 임박"];
       if(!r[0]||!r[1]||!r[6]||!r[8]||!r[10]||!r[11]) miss.push(r[1]);
       rows.push(r); });
