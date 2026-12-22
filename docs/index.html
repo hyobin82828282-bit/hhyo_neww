@@ -5181,16 +5181,40 @@ th{font-size:11px;font-weight:500;background:transparent}
     if(!db) return; var t=todayYmd(), wbs={}; list.forEach(function(x){ wbs[x.wb]=1; });
     rows.forEach(function(r){ var w=String(r.data.waybill||"").replace(/\D/g,""); if(wbs[w] && r.raw.photoSaved!==t) Promise.resolve(db.doc("claims/"+r.id).update({photoSaved:t})).catch(function(){}); });
   }
+  // 저장용으로 사진 줄이기: 긴 변 1920px, JPEG 품질 80%. 줄인 게 더 크면 원본 그대로
+  var CP_SIDE=1920, CP_Q=0.8;
+  function cpMB(n){ return n>=1048576?(n/1048576).toFixed(1)+"MB":Math.max(1,Math.round(n/1024))+"KB"; }
+  function cpSmall(x){
+    var f=x.file;
+    function orig(){ return f.arrayBuffer().then(function(b){ return {name:x.out, bytes:new Uint8Array(b), from:f.size}; }); }
+    if(f.size<300*1024) return orig();
+    return new Promise(function(res0){
+      var fin=false, tm=setTimeout(function(){ res(orig()); }, 20000);
+      function res(v){ if(fin) return; fin=true; clearTimeout(tm); res0(v); }
+      var img=new Image(); img.decoding="async";
+      img.onerror=function(){ res(orig()); };
+      img.onload=function(){ try{
+        var w=img.naturalWidth, h=img.naturalHeight, k=Math.min(1, CP_SIDE/Math.max(w,h)), cv=document.createElement("canvas"), c=cv.getContext&&cv.getContext("2d");
+        if(!c||!w||!cv.toBlob){ res(orig()); return; }
+        cv.width=Math.max(1,Math.round(w*k)); cv.height=Math.max(1,Math.round(h*k)); c.fillStyle="#fff"; c.fillRect(0,0,cv.width,cv.height); c.drawImage(img,0,0,cv.width,cv.height);
+        cv.toBlob(function(b){ if(!b||b.size>=f.size){ res(orig()); return; }
+          res(b.arrayBuffer().then(function(ab){ return {name:x.out.replace(/\.[^.]+$/,".jpg"), bytes:new Uint8Array(ab), from:f.size}; })); }, "image/jpeg", CP_Q);
+      }catch(e){ res(orig()); } };
+      img.src=x.url; });
+  }
   function cpSave(list, asZip){
     var msg=$("cpMsg"); if(!dl){ msg.textContent="이 화면에서는 파일을 받을 수 없어요."; return; }
     cpNames(); var ready=list.filter(function(x){ return x.wb && x.out; }), skip=list.length-ready.length;
     if(!ready.length){ msg.textContent=list.length?"송장번호가 있는 사진이 없어요.":"저장할 사진을 골라 주세요."; return; }
-    msg.textContent="파일 만드는 중…";
-    Promise.all(ready.map(function(x){ return x.file.arrayBuffer().then(function(b){ return {name:x.out, bytes:new Uint8Array(b)}; }); })).then(function(fs){
+    var fs=[], i=0;
+    function next(){ if(i>=ready.length) return Promise.resolve(fs); msg.textContent="사진 줄이는 중… ("+(i+1)+"/"+ready.length+")";
+      return cpSmall(ready[i]).then(function(o){ fs.push(o); i++; return next(); }); }
+    next().then(function(fs){
       var d=new Date(), ds=String(d.getFullYear()).slice(2)+String(d.getMonth()+1).padStart(2,"0")+String(d.getDate()).padStart(2,"0");
-      var one=!asZip && fs.length===1, blob=one?ready[0].file:new Blob([zipStore(fs)],{type:"application/zip"});
+      var before=fs.reduce(function(a,o){ return a+o.from; },0), after=fs.reduce(function(a,o){ return a+o.bytes.length; },0);
+      var one=!asZip && fs.length===1, blob=one?new Blob([fs[0].bytes],{type:/\.jpe?g$/i.test(fs[0].name)?"image/jpeg":(ready[0].file.type||"application/octet-stream")}):new Blob([zipStore(fs)],{type:"application/zip"});
       return Promise.resolve(dl.save({filename:one?fs[0].name:"택배사고사진_"+ds+".zip", data:blob})).then(function(){
-        cpMark(ready); msg.textContent=ready.length+"장 저장했어요."+(skip?" 송장번호 없는 "+skip+"장은 뺐어요.":""); });
+        cpMark(ready); msg.textContent=ready.length+"장 저장했어요. 용량 "+cpMB(before)+" → "+cpMB(after)+(skip?" · 송장번호 없는 "+skip+"장은 뺐어요.":""); });
     }).catch(function(err){ if(err && err.code==="declined"){ msg.textContent=""; return; } console.error(err); msg.textContent="파일을 받지 못했어요."; });
   }
   $("cpSaveSel").onclick=function(){ cpSave(CP.filter(function(x){ return x.sel; }), false); };
