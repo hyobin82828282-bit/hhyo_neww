@@ -2359,6 +2359,87 @@ th{font-size:11px;font-weight:500;background:transparent}
       });
     }).catch(function(err){ console.error(err); cgsSt(gsErr(err),"bad"); }).then(function(){ cgsMaking=false; });
   }
+  // ---- 시트에서 고친 값 → 홈페이지 ----
+  // 홈페이지가 탭을 다시 쓰기 전에 시트를 먼저 읽고, 지난번에 보낸 값(b)과 달라진 칸을 홈페이지에 넣음.
+  // 같은 칸을 양쪽에서 고쳤으면 시트 값으로 맞춤. 시트에서 지운 줄은 홈페이지에서 지우지 않음. 계산 칸(AB~AE)은 안 가져옴.
+  var CGS_F=[[1,"mall","t"],[2,"recv","d"],[3,"ship","d"],[4,"waybill","c"],[5,"name","t"],[6,"type","t"],[7,"reason","t"],
+    [8,"productCode","c"],[9,"product","t"],[10,"qty","n"],[11,"missingCode","c"],[12,"missing","t"],[13,"misQty","n"],
+    [14,"accidentCode","c"],[15,"accident","t"],[16,"accQty","n"],[17,"reship","c"],[18,"courierOk","t"],
+    [20,"stockAdjDate","d"],[21,"note","t"],[22,"price","n"],[23,"claimDelivery","n"],[24,"tempZone","t"],
+    [25,"deliveryManual","n"],[26,"materialManual","n"],[31,"workType","t"],[32,"boxCode","t"]];
+  var CGS_AUTO="=auto", CGS_IW=3, CGS_IP=7; // CGS_F 안에서 운송장·품목코드 자리
+  var cgsMadeKeys={}, cgsPullMsg="";
+  function cgsDateV(v, mon){
+    var t=String(v==null?"":v).trim(); if(t==="") return "";
+    var y=+mon.slice(0,4), tm=+mon.slice(5,7), r=normDate(t, String(y)); if(!r) return t;
+    if(!/^\d{4}/.test(t) && !/^\d{5}(\.\d+)?$/.test(t)){ var m=+r.slice(5,7); if(m>tm+6) r=(y-1)+r.slice(4); else if(m<tm-6) r=(y+1)+r.slice(4); }
+    return r;
+  }
+  // 비교·저장용으로 값 맞추기 (시트에 보이는 글자와 홈페이지 값이 같은 모양이 되게)
+  function cgsNv(kind, v, mon){
+    if(v===CGS_AUTO) return v;
+    if(typeof v==="string" && /^=/.test(v)) return CGS_AUTO;
+    if(v==null) return "";
+    if(kind==="n"){ var s=String(v).replace(/[,원\s]/g,""); if(s==="") return ""; if(s==="-") return 0; var x=Number(s); return isNaN(x)?String(v).trim():x; }
+    if(kind==="d") return cgsDateV(v, mon);
+    var t=String(v).replace(/^'/,"").trim();
+    return kind==="c"?t.replace(/\s/g,""):t;
+  }
+  function cgsSheetV(cv){
+    if(!cv) return "";
+    var uv=cv.userEnteredValue; if(uv && uv.formulaValue!=null) return CGS_AUTO;
+    if(cv.formattedValue!=null) return cv.formattedValue;
+    return uv?gsFromSheet(uv):"";
+  }
+  function cgsBase(row, mon){ return CGS_F.map(function(f){ return cgsNv(f[2], row[f[0]], mon); }); }
+  function cgsKey(vals){ return String(vals[CGS_IW]||"")+"|"+String(vals[CGS_IP]||""); }
+  // 시트 값 → 저장할 값
+  function cgsParse(kind, v){
+    if(v===CGS_AUTO) return null;
+    if(kind==="n") return v===""?null:v;
+    return v;
+  }
+  // 한 달 탭: 시트에서 고친 칸과 새 줄을 찾아 홈페이지에 넣음. 넣은 칸 수를 돌려줌
+  function cgsPull(mon, st, sheetRows){
+    var B=st.b, stored=!!B;
+    if(!B){ // 처음: 지난번 보낸 뒤 홈페이지에서 안 바뀐 줄만 기준으로 씀
+      if(!st.at) return Promise.resolve({n:0,m:0});
+      B=cgsList(mon).filter(function(r){ return (r.raw.updatedAt||0)<=st.at; }).map(function(r){ return [r.id, cgsBase(cgsRow(r.data, 2, 983), mon)]; });
+    }
+    var byKey={}; B.forEach(function(b){ var k=cgsKey(b[1]); (byKey[k]=byKey[k]||[]).push(b); });
+    var byId={}, homeKeys={}; rows.forEach(function(r){ byId[r.id]=r; homeKeys[String(r.data.waybill||"").replace(/\s/g,"")+"|"+String(r.data.productCode||"").replace(/\s/g,"")]=1; });
+    var ops=[], nCell=0, nNew=0;
+    sheetRows.forEach(function(rw){
+      var sv=CGS_F.map(function(f){ return cgsNv(f[2], cgsSheetV(rw[f[0]]), mon); });
+      if(!sv[CGS_IW]) return;
+      var k=cgsKey(sv), cand=byKey[k], b=cand&&cand.length?cand.shift():null;
+      if(b){
+        var r=byId[b[0]]; if(!r) return; // 홈페이지에서 지운 줄
+        var patch={}, any=false;
+        CGS_F.forEach(function(f,i){
+          if(sv[i]===b[1][i]) return;                 // 시트에서 안 고친 칸
+          if(sv[i]===CGS_AUTO && !/^(missing|misQty|missingCode|accident|accQty|accidentCode|courierOk|tempZone|deliveryManual|materialManual)$/.test(f[1])) return;
+          var hv=cgsNv(f[2], r.raw[f[1]], mon);
+          if(sv[i]===hv) return;                      // 이미 같음
+          patch[f[1]]=cgsParse(f[2], sv[i]); any=true; nCell++;
+        });
+        if(any) ops.push(function(){ return db.doc("claims/"+r.id).update(record(Object.assign({}, r.raw, patch))); });
+        return;
+      }
+      // 시트에 새로 적은 줄
+      if(!stored || homeKeys[k] || cgsMadeKeys[k]) return;
+      if(!sv[CGS_IP] && !sv[8]) return;
+      var d={by:"", shipper:"목우촌", fromSheet:true};
+      CGS_F.forEach(function(f,i){ var v=cgsParse(f[2], sv[i]); if(v!=null && v!=="") d[f[1]]=v; });
+      if(!d.recv) d.recv=mon+"-01";
+      d=record(d); d.createdAt=Date.now()+nNew;
+      nNew++; var nid="c"+Date.now().toString(36)+nNew.toString(36)+Math.random().toString(36).slice(2,6);
+      ops.push(function(){ cgsMadeKeys[k]=1; return db.doc("claims/"+nid).set(d); });
+    });
+    // 한 번에 너무 많이 다르면(줄 순서·칸이 통째로 바뀐 경우 등) 자동으로 넣지 않음
+    if(nCell+nNew > Math.max(30, Math.ceil(sheetRows.length/2))) return Promise.resolve({n:0, m:0, skip:nCell+nNew});
+    return Promise.all(ops.map(function(f){ return Promise.resolve(f()); })).then(function(){ return {n:nCell, m:nNew}; });
+  }
   function cgsSync(byUser){
     if(!gsMcp||!db){ cgsShow(); return Promise.resolve(); }
     if(cgsBusy){ cgsAgain=true; return Promise.resolve(); }
@@ -2369,24 +2450,49 @@ th{font-size:11px;font-weight:500;background:transparent}
     var jobs={};
     Object.keys(mons).sort().forEach(function(mon){
       var fid=(cgsCfg.files||{})[mon.slice(0,4)]; if(!fid){ noFile[mon.slice(0,4)]=1; return; }
-      var list=cgsList(mon), END=Math.max(983, list.length+1), grid=list.map(function(x,i){ return cgsRow(x.data, i+2, END); });
-      var h=cgsHash(JSON.stringify(grid)), st=cgsState[mon]||{};
-      if(!byUser && st.h===h && st.f===fid) return;
-      (jobs[fid]=jobs[fid]||[]).push({mon:mon, grid:grid, h:h, prevN:st.f===fid?(st.n||0):-1});
+      var st=cgsState[mon]||{};
+      (jobs[fid]=jobs[fid]||[]).push({mon:mon, st:st, prevN:st.f===fid?(st.n||0):-1});
     });
     var ny=Object.keys(noFile).filter(function(y){ return cgsPrevFile(y); })[0];
     if(ny && !cgsMaking){ cgsMakeYear(ny).then(function(){ cgsSchedule(1500); }); return Promise.resolve(); }
     var fids=Object.keys(jobs);
     if(!fids.length){ if(byUser) cgsSt("✅ 시트가 이미 최신이에요."+(Object.keys(noFile).length?" (연결 안 된 연도: "+Object.keys(noFile).join(", ")+")":""),"ok"); else cgsShow(); return Promise.resolve(); }
-    cgsBusy=true; cgsSt("누적 클레임 시트와 맞추는 중…");
-    var done=[], chain=Promise.resolve();
+    cgsBusy=true; if(byUser) cgsSt("누적 클레임 시트와 맞추는 중…");
+    var done=[], pulled={n:0,m:0}, chain=Promise.resolve();
+    // 1) 시트 읽기 → 고친 칸·새 줄을 홈페이지에 넣기
     fids.forEach(function(fid){ chain=chain.then(function(){
       return gsCall(GS_SH, "get_spreadsheet", {spreadsheetId:fid, fields:["sheets.properties.sheetId","sheets.properties.title","sheets.properties.index","sheets.properties.hidden","sheets.properties.gridProperties.rowCount"]}).then(function(p){
         var sh=((p&&p.sheets)||[]).map(function(s){ return s.properties||{}; }), byT={}; sh.forEach(function(s){ byT[s.title]=s; });
+        jobs[fid].sh=sh; jobs[fid].byT=byT;
+        var rd=jobs[fid].filter(function(j){ return byT[cgsTab(j.mon)] && j.st.f===fid; });
+        if(!rd.length) return;
+        var ranges=rd.map(function(j){ var s=byT[cgsTab(j.mon)], rc=(s.gridProperties||{}).rowCount||1000, to=Math.min(rc, Math.max(j.prevN, (j.st.b||[]).length, cgsList(j.mon).length)+60); return "'"+cgsTab(j.mon)+"'!A2:AH"+Math.max(to,3); });
+        return gsCall(GS_SH, "get_spreadsheet", {spreadsheetId:fid, includeGridData:true, ranges:ranges, fields:["sheets.properties.title","sheets.data.rowData.values.userEnteredValue","sheets.data.rowData.values.formattedValue"]}).then(function(q){
+          var got={}; ((q&&q.sheets)||[]).forEach(function(s){ var nm=s.properties&&s.properties.title; if(!nm) return; var rs=[]; (s.data||[]).forEach(function(g){ (g.rowData||[]).forEach(function(rw){ rs.push((rw&&rw.values)||[]); }); }); got[nm]=rs; });
+          var c=Promise.resolve();
+          rd.forEach(function(j){ var rs=got[cgsTab(j.mon)]; if(!rs) return; c=c.then(function(){ return cgsPull(j.mon, j.st, rs).then(function(x){ pulled.n+=x.n; pulled.m+=x.m; if(x.skip){ pulled.skip=(pulled.skip||[]).concat([(+j.mon.slice(5))+"월 "+x.skip+"칸"]); j.hold=true; } }); }); });
+          return c;
+        });
+      });
+    }); });
+    return chain.then(function(){
+      if(pulled.n||pulled.m){ // 홈페이지 목록이 새로 들어오면 다시 맞춤
+        cgsPullMsg="시트에서 고친 "+pulled.n+"칸"+(pulled.m?", 새 줄 "+pulled.m+"개":"")+"를 홈페이지에 넣었어요.";
+        cgsSt("✅ "+cgsPullMsg+" 곧 시트와 다시 맞춰요.","ok"); cgsAgain=true; return "again";
+      }
+      // 2) 홈페이지 목록 → 시트 (바뀐 달만)
+      var c2=Promise.resolve();
+      fids.forEach(function(fid){ c2=c2.then(function(){
+        var sh=jobs[fid].sh, byT=jobs[fid].byT;
         var tpl=byT["클레임 양식"]||sh.filter(function(s){ return /^\d+월 클레임$/.test(s.title); })[0];
-        var req=[], nid=Date.now()%900000000+1000;
+        var req=[], nid=Date.now()%900000000+1000, todo=[];
         jobs[fid].forEach(function(j){
-          var t=cgsTab(j.mon), s=byT[t], need=j.grid.length+1;
+          var list=cgsList(j.mon), END=Math.max(983, list.length+1), grid=list.map(function(x,i){ return cgsRow(x.data, i+2, END); });
+          j.list=list; j.grid=grid; j.h=cgsHash(JSON.stringify(grid));
+          if(j.hold) return; // 시트와 너무 많이 달라 덮어쓰지 않음
+          if(!byUser && j.st.h===j.h && j.st.f===fid && j.st.b) return;
+          todo.push(j);
+          var t=cgsTab(j.mon), s=byT[t], need=grid.length+1;
           if(!s){
             if(!tpl) throw {code:"tool_error", message:"'클레임 양식' 탭이 없어요"};
             var id=nid++, after=sh.filter(function(x){ var m=x.title.match(/^(\d+)월 클레임$/); return m && +m[1] < +j.mon.slice(5,7); }).reduce(function(a,x){ return Math.max(a,x.index); }, 0);
@@ -2399,22 +2505,32 @@ th{font-size:11px;font-weight:500;background:transparent}
           var rc=(s.gridProperties||{}).rowCount||1000; if(rc<need+1) req.push({appendDimension:{sheetId:s.sheetId, dimension:"ROWS", length:need+50-rc}});
           j.rc=Math.max(rc, need+50);
         });
-        var c2=req.length?gsCall(GS_SH, "update_spreadsheet", {spreadsheetId:fid, requests:req}):Promise.resolve();
-        jobs[fid].forEach(function(j){ c2=c2.then(function(){
+        if(!todo.length) return;
+        var c3=req.length?gsCall(GS_SH, "update_spreadsheet", {spreadsheetId:fid, requests:req}):Promise.resolve();
+        todo.forEach(function(j){ c3=c3.then(function(){
           var t="'"+cgsTab(j.mon)+"'", n=j.grid.length, w=n?gsCall(GS_SH, "update_values", {spreadsheetId:fid, range:t+"!A2:AH"+(n+1), values:j.grid}):Promise.resolve();
-          var clrTo=j.prevN<0?j.rc:j.prevN+1;
+          var clrTo=j.prevN<0?j.rc:Math.max(j.prevN, (j.st.b||[]).length)+1;
           return w.then(function(){ if(clrTo>=n+2) return gsCall(GS_SH, "batch_clear_values", {spreadsheetId:fid, ranges:[t+"!A"+(n+2)+":AH"+clrTo]}); })
-            .then(function(){ done.push((+j.mon.slice(5))+"월"+(j.made?"(새 탭)":"")+" "+n+"건"); return Promise.resolve(db.doc("claimgs/"+j.mon.replace("-","")).set({mon:j.mon, h:j.h, n:n, f:fid, at:Date.now()})); });
+            .then(function(){
+              done.push((+j.mon.slice(5))+"월"+(j.made?"(새 탭)":"")+" "+n+"건");
+              var b=j.grid.map(function(row,i){ return [j.list[i].id, cgsBase(row, j.mon)]; });
+              return Promise.resolve(db.doc("claimgs/"+j.mon.replace("-","")).set({mon:j.mon, h:j.h, n:n, f:fid, at:Date.now(), b:b}));
+            });
         }); });
-        return c2;
-      });
-    }); });
-    return chain.then(function(){
+        return c3;
+      }); });
+      return c2;
+    }).then(function(r){
+      if(r==="again") return;
       var t=new Date().toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"});
-      cgsSt("✅ "+t+" 누적 시트 반영: "+done.join(", ")+(Object.keys(noFile).length?" · 연결 안 된 연도: "+Object.keys(noFile).join(", "):""),"ok");
+      if(done.length){ cgsSt("✅ "+t+" 누적 시트 반영: "+done.join(", ")+(cgsPullMsg?" · "+cgsPullMsg:"")+(Object.keys(noFile).length?" · 연결 안 된 연도: "+Object.keys(noFile).join(", "):""),"ok"); cgsPullMsg=""; }
+      else if(byUser) cgsSt("✅ 시트가 이미 최신이에요.","ok");
+      if(pulled.skip) cgsSt("⚠ 시트와 홈페이지가 너무 많이 달라서 ("+pulled.skip.join(", ")+") 자동으로 가져오지도, 덮어쓰지도 않았어요. 시트에서 줄 순서나 칸을 통째로 바꿨는지 확인해 주세요.","bad");
     }).catch(function(err){ console.error(err); cgsSt(gsErr(err).replace("마감 칸 범위","클레임 탭"),"bad"); if(!byUser) cgsSchedule(60000); })
-      .then(function(){ cgsBusy=false; if(cgsAgain){ cgsAgain=false; cgsSchedule(2000); } });
+      .then(function(){ cgsBusy=false; if(cgsAgain){ cgsAgain=false; cgsSchedule(3000); } });
   }
+  // 시트에서 고친 값을 가져오려고, 홈페이지가 열려 있는 동안 1분 30초마다 시트를 읽음
+  setInterval(function(){ try{ cgsSchedule(300); }catch(e){} }, 90000);
   (function(){
     var b=function(id){ return $(id); };
     if(!b("cgsBox")) return;
