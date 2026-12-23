@@ -1324,13 +1324,14 @@ th{font-size:11px;font-weight:500;background:transparent}
     function opts(inp){
       var ids=[inp.dataset.cbList]; if(ids[0]==="productList") ids.push("pdNames");
       var seen={}, out=[];
+      if(ids[0]==="pdCodes"){ (typeof PD!=="undefined"?PD.rows:[]).forEach(function(r){ var v=String(r.pc||r.c||"").trim(); if(!v||!r.n||seen[v]||/미사용|^N$|아니/.test(r.use)) return; seen[v]=1; out.push({v:v, l:r.n, k:norm(v+" "+r.n), j:""}); }); return out; }
       ids.forEach(function(id){ var dl=$(id); if(!dl) return; Array.prototype.forEach.call(dl.options, function(o){ var v=o.value; if(!v||seen[v]) return; seen[v]=1; var k=norm(v); out.push({v:v, l:(o.label&&o.label!==v)?o.label:"", k:k, j:jamo(k)}); }); });
       return out;
     }
     function find(list, q){
       var k=norm(q); if(!k) return {hit:list, near:[]};
       var hit=[], near=[], kj=jamo(k), lim=Math.max(1, Math.floor(kj.length/4));
-      list.forEach(function(o){ if(o.k.indexOf(k)>=0) hit.push(o); else if(k.length>=2){ var s=dist(kj,o.j); if(s<=lim) near.push({o:o,s:s}); } });
+      list.forEach(function(o){ if(o.k.indexOf(k)>=0) hit.push(o); else if(k.length>=2 && o.j){ var s=dist(kj,o.j); if(s<=lim) near.push({o:o,s:s}); } });
       hit.sort(function(a,b){ return a.v.length-b.v.length; });
       near.sort(function(a,b){ return a.s-b.s || a.o.v.length-b.o.v.length; });
       return {hit:hit, near:near.slice(0,30).map(function(x){ return x.o; })};
@@ -1379,6 +1380,24 @@ th{font-size:11px;font-weight:500;background:transparent}
     return {enhance:enhance, close:close};
   })();
   Array.prototype.forEach.call(form.querySelectorAll("input[list]"), CB.enhance);
+  // 품목명 ↔ 품목코드: 하나를 고르면 품목현황에서 찾아 다른 칸을 채워요
+  [["productCode","product"],["missingCode","missing"],["accidentCode","accident"]].forEach(function(pr){
+    var ce=F[pr[0]], ne=F[pr[1]]; ce.setAttribute("list","pdCodes"); CB.enhance(ce);
+    function fire(el){ el.dispatchEvent(new Event("input",{bubbles:true})); el.dispatchEvent(new Event("change",{bubbles:true})); }
+    function byName(n){ n=String(n||"").trim(); if(!n || typeof PD==="undefined") return null; var k=n.replace(/\s+/g,""); return PD.rows.find(function(r){ return r.n && r.n.replace(/\s+/g,"")===k && !/미사용|^N$|아니/.test(r.use); }) || PD.rows.find(function(r){ return r.n && r.n.replace(/\s+/g,"")===k; }) || null; }
+    function byCode(c){ c=pdKey(c); return c && typeof PD!=="undefined" ? PD.byCode[c]||null : null; }
+    ne.addEventListener("change", function(){
+      var r=byName(ne.value); if(!r) return;
+      var cur=byCode(ce.value); if(cur && cur.n===r.n) return;
+      var c=String(r.pc||r.c||"").trim(); if(!c || ce.value===c) return;
+      ce.value=c; fire(ce);
+    });
+    ce.addEventListener("change", function(){
+      var r=byCode(ce.value); if(!r || !r.n) return;
+      var cur=byName(ne.value); if(cur && pdKey(cur.pc||cur.c)===pdKey(r.pc||r.c)) return;
+      if(ne.value===r.n) return; ne.value=r.n; fire(ne);
+    });
+  });
   function fillRateSelects(){
     function refill(sel, items, label){
       var cur=sel.value; while(sel.options.length>1) sel.remove(1);
