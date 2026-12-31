@@ -5159,7 +5159,8 @@ th{font-size:11px;font-weight:500;background:transparent}
     return {days:days, lines:lines, warn:Object.keys(un).map(function(k){ var u=un[k]; return u.name+" ("+u.code+") "+u.qty+"개 · "+u.why; }), note:sample?("남는 수량을 샘플 박스로 "+sample+"건 넣었어요"):""};
   }
   // 홈쇼핑: 합포장(없으면 송장·수령인) = 한 박스, 품목코드 + 쇼핑몰로 열 찾기
-  var HS_MAP=[["201991000083","","V"],["201991000168","","W"],["201978000064","","W"],["201978000079","CJ","B"],["201991000052","CJ","E"],["202008000064","CJ","C"],["201991000039","CJ","C"],["201978000081","CJ","D"],["201991000055","CJ","P"],["202008000006","NS","W"],["201978000108","NS","AI"],["201978000111","NS","AI"],["201978000080","NS","AD"],["201978000079","NS","AD"],["201978000081","NS","AD"],["201978000041","NS","AA"],["201978000126","NS","AQ"],["201978000133","NS","AP"]];
+  // 12월 정산 양식(공영 W~AE, NS AH~AX) 기준 열. 예전 매크로 표에서 NS는 7칸 밀림
+  var HS_MAP=[["201991000083","","Y"],["201991000168","","AA"],["201978000064","","AA"],["201978000079","CJ","B"],["201991000052","CJ","E"],["202008000064","CJ","C"],["201991000039","CJ","C"],["201978000081","CJ","D"],["201991000055","CJ","P"],["201978000108","NS","AP"],["201978000111","NS","AP"],["201978000080","NS","AK"],["201978000079","NS","AK"],["201978000081","NS","AK"],["201978000041","NS","AH"],["201978000126","NS","AX"],["201978000133","NS","AW"]];
   function shHsCol(code, mall){ mall=String(mall||""); for(var i=0;i<HS_MAP.length;i++){ var m=HS_MAP[i]; if(m[0]===code && (m[1]?mall.toLowerCase().indexOf(m[1].toLowerCase())>=0:(!mall||/공영/.test(mall)))) return m[2]; } return ""; }
   // ---- 홈쇼핑 품목별 열: 한 번 고르면 hsrule 에 저장되어 모든 PC에서 자동 ----
   var hsRules={}, hsOpts=null, hsOptsV="";
@@ -5168,9 +5169,10 @@ th{font-size:11px;font-weight:500;background:transparent}
   function hsDocId(key){ return key.replace(/[\/]/g,"_"); }
   // 박스 한 묶음(같은 쇼핑몰·같은 품목 조합)의 열: 지정한 열 → 품목마다 열이 같으면 그 열
   function hsResolve(g){
-    var r=hsRules[g.key]; if(r&&r.col) return {col:r.col, src:"지정"};
-    var cols=g.codes.map(function(c){ var rr=hsRules[hsKey(g.mk,[c])]; return rr&&rr.col?rr.col:shHsCol(c, g.mall); });
-    if(cols.length&&cols.every(function(c){ return c&&c===cols[0]; })) return {col:cols[0], src:"기본표"};
+    var ok=function(c){ return c && (!hsOpts || hsOpts.some(function(o){ return o.col===c; })); };
+    var r=hsRules[g.key]; if(r&&r.col&&ok(r.col)) return {col:r.col, src:"지정"};
+    var cols=g.codes.map(function(c){ var rr=hsRules[hsKey(g.mk,[c])]; return rr&&rr.col&&ok(rr.col)?rr.col:shHsCol(c, g.mall); });
+    if(cols.length&&cols.every(function(c){ return c&&c===cols[0]; })&&ok(cols[0])) return {col:cols[0], src:"기본표"};
     return {col:"", src:""};
   }
   function hsGroupsOf(ym){ var d=shDocs["hs-"+ym]; return d&&d.groups?Object.keys(d.groups).map(function(k){ return d.groups[k]; }):null; }
@@ -5193,7 +5195,7 @@ th{font-size:11px;font-weight:500;background:transparent}
           var maxC=cols.reduce(function(a,c){ return Math.max(a,cn(c)); },0);
           for(var k=1;k<=maxC;k++){ var L=colL(k-1), g1=String(edText(ed,L+"1",sst)||"").trim(); if(g1) grp=g1; all[k]=grp; }
           cols.forEach(function(c){ var nm=String(edText(ed,c+"2",sst)||"").replace(/\s+/g," ").trim(), sz=String(edText(ed,c+"3",sst)||"").trim(); out.push({col:c, label:(all[cn(c)]?all[cn(c)]+" · ":"")+nm+(sz?" ("+sz+")":"")}); });
-          hsOpts=out; hsOptsV=clTplMeta.v; return out;
+          var first=!hsOpts; hsOpts=out; hsOptsV=clTplMeta.v; if(first) setTimeout(function(){ try{ clRender(); }catch(e){} },0); return out;
         });
       });
     });
@@ -5400,7 +5402,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       ps.forEach(function(nm, i){
         var x=xs[i], plan={name:nm, cols:[], days:{}}, add=function(days, colOf){ Object.keys(days||{}).forEach(function(d){ var o=plan.days[d]=plan.days[d]||{}; Object.keys(days[d]).forEach(function(k){ var c=colOf(k); if(c) o[c]=(o[c]||0)+(+days[d][k]||0); }); }); };
         if(nm==="쿠팡택배"&&D("cp")){ plan.cols=CP_COLS.slice(); add(D("cp"), function(c){ return c; }); }
-        if(nm==="홈쇼핑"&&hsDaysFor(ym)){ plan.cols=shHsCols(x, sst); add(hsDaysFor(ym), function(c){ return c; }); }
+        if(nm==="홈쇼핑"&&hsDaysFor(ym)){ plan.cols=shHsCols(x, sst); add(hsDaysFor(ym), function(c){ return plan.cols.indexOf(c)>=0?c:""; }); }
         if(nm==="일반"){
           if(D("bx")){ plan.cols=plan.cols.concat(BX_ALL); add(D("bx"), function(c){ return c; }); }
           if(D("il")){ var a=shFindCol(x,sst,"에어캡"), s=shFindCol(x,sst,"작업료_세트/홈쇼핑"); [a,s].forEach(function(c){ if(c) plan.cols.push(c); }); add(D("il"), function(k){ return k==="air"?a:k==="set"?s:""; }); }
