@@ -52,3 +52,23 @@ assert.equal(String(val(col["파렛트이동전표단가"] + "4")), "3300");
 assert.ok(T.edText(ed, col["도착지"] + "4", T.sstList("")) !== undefined);
 console.log("close-car-list ok");
 assert.ok(!("마감반영" in T.ccVals(p.rows[0]).v), "목록 건은 마감반영을 넣지 않아요");
+
+// 실제 12월 정산 양식(구글 시트 차량출고 탭)의 제목 줄과 수식으로 다시 점검
+{
+  const H = ["마감반영","출고일","상차지","도착지","제품","BOX","P/T","아이스팩(중)","아이스팩(대)","PCM","드라이","기타부자재","박스\n단가","아이스팩(중) 단가","아이스팩(대) 단가","PCM\n단가","드라이아이스\n단가","기타부자재\n단가","작업비\n단가","상하차비\n단가","파렛트\n이동전표 단가","박스비\n합계","아이스팩\n합계","드라이\n합계","기타부자재\n합계","작업비\n합계 ","상하차비\n합계","파렛트\n이동합계","배차비용","총합계","비고"];
+  const S = H.concat(["합계"]);
+  const ce = (ref, i) => '<c r="' + ref + '" t="s"><v>' + i + '</v></c>';
+  let x = '<row r="1">' + H.map((h, j) => ce(T.colL(j) + "1", j)).join("") + "</row>";
+  for (let r = 2; r <= 31; r++) x += '<row r="' + r + '"></row>';
+  x += '<row r="32">' + ce("A32", S.length - 1) + "</row>";
+  global.ccDocs = { "202612": { mon: "2026-12", rows: p.rows } }; global.carRows = [];
+  const e = T.SheetEd(T.fillCar('<worksheet><sheetData>' + x + '</sheetData></worksheet>', T.clCars("2026-12"), S));
+  const n = ref => { const c = e.get(ref); return c && c.v != null && c.v !== "" ? Number(c.v) || 0 : 0; };
+  const fileTot = { 2: 221600, 3: 2915, 4: 7700 };
+  for (const r of [2, 3, 4]) {
+    assert.equal(e.get("A" + r), null, "마감반영은 비워 둠");
+    const V = n("F"+r)*n("M"+r), W = n("H"+r)*n("N"+r)+n("I"+r)*n("O"+r)+n("J"+r)*n("P"+r), X = n("K"+r)*n("Q"+r), Y = n("L"+r)*n("R"+r), Z = n("S"+r)*n("F"+r), AA = n("T"+r)*n("G"+r), AB = n("G"+r)*n("U"+r);
+    assert.equal(V+W+X+Y+Z+AA+AB+n("AC"+r), fileTot[r], r + "행 총합계가 엑셀과 같아야 해요");
+  }
+  console.log("close-car-list real-template ok");
+}
