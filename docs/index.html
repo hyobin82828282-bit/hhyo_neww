@@ -4257,8 +4257,7 @@ th{font-size:11px;font-weight:500;background:transparent}
   function ccRowsOf(mon){ var d=ccDocs[mon.replace("-","")]; return d&&Array.isArray(d.rows)?d.rows.filter(function(o){ return String(o.date||"").slice(0,7)===mon; }):[]; }
   function ccVals(o){
     var N=function(k){ return ccNum(o[k]); }, V=function(k){ return String(o[k]==null?"":o[k]).trim()===""?"":N(k); };
-    var mg=String(o["마감반영"]||"").trim(), mgD=mg?ccDate(mg, String(o.date).slice(0,7)):"";
-    var v={"마감반영":mg?(mgD?xSerial(mgD):mg):"", "출고일":xSerial(o.date), "상차지":o["상차지"]||"오산센터", "도착지":o["도착지"]||"", "제품":o["제품"]||"", "PCM":"", "PCM단가":"", "비고":o["비고"]||""};
+    var v={"출고일":xSerial(o.date), "상차지":o["상차지"]||"오산센터", "도착지":o["도착지"]||"", "제품":o["제품"]||"", "PCM":"", "PCM단가":"", "비고":o["비고"]||""};
     CC_NUMS.forEach(function(k){ v[k]=V(k); });
     var box=N("BOX"), pt=N("P/T");
     var t=box*N("박스단가")+N("아이스팩(중)")*N("아이스팩(중)단가")+N("아이스팩(대)")*N("아이스팩(대)단가")+N("드라이")*N("드라이아이스단가")+N("기타부자재")*N("기타부자재단가")+N("작업비단가")*box+N("상하차비단가")*pt+N("파렛트이동전표단가")*pt+N("배차비용");

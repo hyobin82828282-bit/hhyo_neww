@@ -51,3 +51,4 @@ assert.equal(String(val(col["상하차비단가"] + "4")), "4400");
 assert.equal(String(val(col["파렛트이동전표단가"] + "4")), "3300");
 assert.ok(T.edText(ed, col["도착지"] + "4", T.sstList("")) !== undefined);
 console.log("close-car-list ok");
+assert.ok(!("마감반영" in T.ccVals(p.rows[0]).v), "목록 건은 마감반영을 넣지 않아요");
