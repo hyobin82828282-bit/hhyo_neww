@@ -1140,6 +1140,21 @@ th{font-size:11px;font-weight:500;background:transparent}
       <div class="kpi"><small>📋 클레임 (송장)</small><b id="clK3">0</b></div>
       <div class="kpi"><small>📋 클레임 변상액</small><b id="clK4">0원</b></div>
     </div>
+    <div class="card" id="ccBox">
+      <b style="font-size:13px">🚚 차량출고 목록 <span style="font-weight:400;color:var(--muted);font-size:12px">· 차량출고목록 엑셀을 올리거나 엑셀에서 복사해 붙여넣으면, 적힌 단가 그대로 그 달 차량출고 시트에 들어가요. 차량출고(B2B) 화면에서 입력한 건과 합쳐져요.</span></b>
+      <div class="btns" style="margin:8px 0 6px;flex-wrap:wrap">
+        <button type="button" class="b" id="ccPick">📂 차량출고목록 올리기</button>
+        <button type="button" class="b" id="ccPasteOpen">📝 붙여넣기</button>
+        <button type="button" class="b" id="ccClear" hidden>🗑️ 이 달 목록 지우기</button>
+        <input type="file" id="ccFile" accept=".xlsx,.csv" hidden>
+      </div>
+      <div id="ccPasteWrap" hidden style="margin:4px 0 8px">
+        <textarea id="ccText" rows="5" style="width:100%;font-size:12px;font-family:inherit" placeholder="엑셀에서 제목 줄(마감반영, 출고일 …)까지 같이 복사해서 붙여넣기"></textarea>
+        <div class="btns" style="margin-top:4px"><button type="button" class="b primary" id="ccGo">차량출고로 넣기</button><span style="font-size:12px;color:var(--muted)">같은 달 목록은 새로 넣은 것으로 바뀌어요</span></div>
+      </div>
+      <div id="ccMsg" style="font-size:12px;margin:2px 0 6px"></div>
+      <div class="tableWrap" style="overflow:auto"><table style="width:100%;min-width:640px;font-size:12px"><thead><tr><th>출고일</th><th>도착지</th><th>제품</th><th>BOX</th><th>P/T</th><th>배차비용</th><th>합계</th><th>비고</th></tr></thead><tbody id="ccList"></tbody></table></div>
+    </div>
     <div class="card" id="shBox">
       <b style="font-size:13px">📦 출고 자료 쌓기 <span style="font-weight:400;color:var(--muted);font-size:12px">· 출고 파일은 날짜별 박스 수만, 제주도서는 송장별 받는분·주소까지 저장돼요</span></b>
       <div class="btns" style="margin:8px 0 6px;flex-wrap:wrap">
@@ -4197,11 +4212,106 @@ th{font-size:11px;font-weight:500;background:transparent}
     return blk?xmlText.replace(/(<\/sheetData>)/,"$1"+blk):xmlText;
   }
   function mok(s){ return !s || /목우촌/.test(String(s)); }
+  // ---- 물류비 마감: 차량출고목록 (엑셀·붙여넣기) → 차량출고 시트 ----
+  var ccDocs={};
+  var CC_COLS=["마감반영","출고일","상차지","도착지","제품","BOX","P/T","아이스팩(중)","아이스팩(대)","드라이","기타부자재","박스단가","아이스팩(중)단가","아이스팩(대)단가","드라이아이스단가","기타부자재단가","작업비단가","상하차비단가","파렛트이동전표단가","박스비합계","아이스팩합계","드라이합계","기타부자재합계","작업비합계","상하차비합계","파렛트이동합계","배차비용","총합계","비고"];
+  var CC_NUMS=["BOX","P/T","아이스팩(중)","아이스팩(대)","드라이","기타부자재","박스단가","아이스팩(중)단가","아이스팩(대)단가","드라이아이스단가","기타부자재단가","작업비단가","상하차비단가","파렛트이동전표단가","배차비용"];
+  function ccKey(h){ return String(h==null?"":h).replace(/\s+/g,""); }
+  function ccNum(v){ var t=String(v==null?"":v).replace(/[,원\s]/g,""); if(t==="") return 0; var x=Number(t); return isNaN(x)?0:x; }
+  function ccP2(n){ return ("0"+n).slice(-2); }
+  function ccDate(v, mon){
+    var t=String(v==null?"":v).trim(); if(!t) return "";
+    var m=t.match(/^(\d{4})[-./]\s*(\d{1,2})[-./]\s*(\d{1,2})/); if(m) return m[1]+"-"+ccP2(+m[2])+"-"+ccP2(+m[3]);
+    if(/^\d{5}(\.\d+)?$/.test(t)) return new Date(Date.UTC(1899,11,30)+Math.floor(+t)*86400000).toISOString().slice(0,10);
+    m=t.match(/^(\d{1,2})\s*[\/.월-]\s*(\d{1,2})/); if(!m) return "";
+    var y=+mon.slice(0,4), cm=+mon.slice(5,7), mo=+m[1], dd=+m[2]; if(mo<1||mo>12||dd<1||dd>31) return "";
+    if(cm===1&&mo===12) y--; else if(cm===12&&mo===1) y++;
+    return y+"-"+ccP2(mo)+"-"+ccP2(dd);
+  }
+  // 표(2차원 배열) → 차량출고 줄. 제목 줄이 없으면 차량출고목록 열 순서로 읽음
+  function ccParse(grid, mon){
+    var hi=-1, col={}, rows=[], warn=[];
+    for(var i=0;i<Math.min(grid.length,6);i++){ if((grid[i]||[]).some(function(c){ return ccKey(c)==="출고일"; })){ hi=i; break; } }
+    if(hi>=0) (grid[hi]||[]).forEach(function(h,j){ var k=ccKey(h); if(k&&col[k]==null) col[k]=j; });
+    else CC_COLS.forEach(function(k,j){ col[k]=j; });
+    for(var r=hi+1;r<grid.length;r++){
+      var row=grid[r]||[], g=function(k){ var j=col[k]; return j==null||row[j]==null?"":String(row[j]).trim(); };
+      if(!row.some(function(c){ return String(c==null?"":c).trim(); })) continue;
+      if(/^합\s*계/.test(g("마감반영"))||/^합\s*계/.test(g("출고일"))) continue;
+      var d=ccDate(g("출고일"), mon); if(!d){ warn.push((r+1)+"번째 줄: 출고일을 읽지 못했어요("+(g("출고일")||"빈칸")+")"); continue; }
+      var o={date:d}; CC_COLS.forEach(function(k){ if(k!=="출고일") o[k]=g(k); }); o["출고일"]=g("출고일");
+      rows.push(o);
+    }
+    return {rows:rows, warn:warn};
+  }
+  // 붙여넣은 글 → 표 (엑셀 복사: 탭 구분, 칸 안 줄바꿈은 "로 감쌈)
+  function ccTsv(t){
+    var out=[], row=[], cur="", q=false; t=String(t||"").replace(/\r\n?/g,"\n");
+    for(var i=0;i<t.length;i++){ var ch=t[i];
+      if(q){ if(ch==='"'){ if(t[i+1]==='"'){ cur+='"'; i++; } else q=false; } else cur+=ch; continue; }
+      if(ch==='"'&&cur==="") q=true; else if(ch==="\t"){ row.push(cur); cur=""; } else if(ch==="\n"){ row.push(cur); out.push(row); row=[]; cur=""; } else cur+=ch;
+    }
+    if(cur!==""||row.length){ row.push(cur); out.push(row); }
+    return out;
+  }
+  function ccRowsOf(mon){ var d=ccDocs[mon.replace("-","")]; return d&&Array.isArray(d.rows)?d.rows.filter(function(o){ return String(o.date||"").slice(0,7)===mon; }):[]; }
+  function ccVals(o){
+    var N=function(k){ return ccNum(o[k]); }, V=function(k){ return String(o[k]==null?"":o[k]).trim()===""?"":N(k); };
+    var mg=String(o["마감반영"]||"").trim(), mgD=mg?ccDate(mg, String(o.date).slice(0,7)):"";
+    var v={"마감반영":mg?(mgD?xSerial(mgD):mg):"", "출고일":xSerial(o.date), "상차지":o["상차지"]||"오산센터", "도착지":o["도착지"]||"", "제품":o["제품"]||"", "PCM":"", "PCM단가":"", "비고":o["비고"]||""};
+    CC_NUMS.forEach(function(k){ v[k]=V(k); });
+    var box=N("BOX"), pt=N("P/T");
+    var t=box*N("박스단가")+N("아이스팩(중)")*N("아이스팩(중)단가")+N("아이스팩(대)")*N("아이스팩(대)단가")+N("드라이")*N("드라이아이스단가")+N("기타부자재")*N("기타부자재단가")+N("작업비단가")*box+N("상하차비단가")*pt+N("파렛트이동전표단가")*pt+N("배차비용");
+    var ft=String(o["총합계"]==null?"":o["총합계"]).trim();
+    return {v:v, total:t, extra:[], pcmNote:"", fileTotal:ft===""?null:ccNum(ft)};
+  }
+  function ccRender(){
+    var tb=$("ccList"); if(!tb) return; var mon=$("clMonth").value||thisMonth(), list=ccRowsOf(mon).slice().sort(function(a,b){ return String(a.date).localeCompare(String(b.date)); });
+    tb.textContent=""; var sum=0;
+    list.forEach(function(o){ var c=ccVals(o), tr=document.createElement("tr"); sum+=c.total;
+      [mmdd(o.date), o["도착지"]||"", o["제품"]||"", o["BOX"]||"", o["P/T"]||"", ccNum(o["배차비용"])?won(ccNum(o["배차비용"])):"", won(c.total), o["비고"]||""].forEach(function(x,i){ var td=cell(x, i>=3&&i<=6?"n":""); if(i===2){ td.style.maxWidth="260px"; td.style.whiteSpace="nowrap"; td.style.overflow="hidden"; td.style.textOverflow="ellipsis"; td.title=x; } tr.appendChild(td); });
+      tb.appendChild(tr); });
+    if(!list.length){ var tr0=document.createElement("tr"), td0=cell((+mon.slice(5))+"월 차량출고목록이 아직 없어요","empty"); td0.colSpan=8; tr0.appendChild(td0); tb.appendChild(tr0); }
+    else { var trS=document.createElement("tr"), tdL=cell("합계 "+list.length+"건"); tdL.colSpan=6; tdL.style.fontWeight="600"; var tdS=cell(won(sum),"n"); tdS.style.fontWeight="600"; trS.appendChild(tdL); trS.appendChild(tdS); trS.appendChild(cell("")); tb.appendChild(trS); }
+    $("ccClear").hidden=!list.length;
+  }
+  function ccSave(rows, src){
+    var by={}; rows.forEach(function(o){ var k=String(o.date).slice(0,7); (by[k]=by[k]||[]).push(o); });
+    var mons=Object.keys(by).sort(), old=mons.filter(function(m){ return ccRowsOf(m).length; });
+    if(old.length && !confirm(old.map(function(m){ return (+m.slice(5))+"월"; }).join(", ")+" 차량출고목록이 이미 있어요. 새로 넣은 것으로 바꿀까요?")) return Promise.resolve(null);
+    return Promise.all(mons.map(function(m){ return db.doc("closecar/"+m.replace("-","")).set({mon:m, rows:by[m], src:src||"", at:Date.now()}); })).then(function(){ return by; });
+  }
+  function ccDone(by, warn){
+    var msg=$("ccMsg"); if(!by) { msg.textContent="그대로 두었어요."; return; }
+    var ms=Object.keys(by).sort(), mon=$("clMonth").value||thisMonth();
+    msg.textContent=ms.map(function(m){ var s=by[m].reduce(function(a,o){ return a+ccVals(o).total; },0); return (+m.slice(5))+"월 "+by[m].length+"건 "+won(s); }).join(", ")+"을 넣었어요."+(ms.indexOf(mon)<0?" (지금 고른 마감 월과 달라요. 마감 월을 바꿔 확인해 주세요.)":"")+(warn.length?" · 못 읽은 줄 "+warn.length+"개: "+warn.slice(0,3).join(", "):"");
+  }
+  function ccImport(grids, src){
+    var mon=$("clMonth").value||thisMonth(), best=null;
+    grids.forEach(function(g){ if(best&&best.rows.length) return; var r=ccParse(g||[], mon); if(r.rows.length||!best) best=r; });
+    if(!best||!best.rows.length){ $("ccMsg").textContent="넣을 차량출고 줄이 없어요. 제목 줄(출고일 …)과 내용을 확인해 주세요."+(best&&best.warn.length?" ("+best.warn[0]+")":""); return Promise.resolve(); }
+    $("ccMsg").textContent="저장 중…";
+    return ccSave(best.rows, src).then(function(by){ ccDone(by, best.warn); return by; });
+  }
+  $("ccPick").onclick=function(){ if(!db) return; $("ccFile").value=""; $("ccFile").click(); };
+  $("ccFile").addEventListener("change", function(){
+    var f=(this.files||[])[0]; if(!f||!db) return; $("ccMsg").textContent="읽는 중…";
+    shGrids(f).then(function(gs){ return ccImport(gs, f.name); }).catch(function(err){ console.error(err); $("ccMsg").textContent="파일을 읽지 못했어요. 차량출고목록 엑셀(.xlsx)인지 확인해 주세요."; });
+  });
+  $("ccPasteOpen").onclick=function(){ $("ccPasteWrap").hidden=!$("ccPasteWrap").hidden; };
+  $("ccGo").onclick=function(){ if(!db) return; var t=$("ccText").value; if(!t.trim()){ $("ccMsg").textContent="붙여넣은 내용이 없어요."; return; }
+    ccImport([ccTsv(t)], "붙여넣기").then(function(by){ if(by){ $("ccText").value=""; $("ccPasteWrap").hidden=true; } }).catch(function(err){ console.error(err); $("ccMsg").textContent="저장하지 못했어요."; }); };
+  $("ccClear").onclick=function(){ if(!db) return; var mon=$("clMonth").value||thisMonth(), n=ccRowsOf(mon).length; if(!n) return;
+    if(!confirm((+mon.slice(5))+"월 차량출고목록 "+n+"건을 지울까요? (차량출고(B2B) 화면 입력 건은 그대로예요)")) return;
+    Promise.resolve(db.doc("closecar/"+mon.replace("-","")).delete()).then(function(){ $("ccMsg").textContent=(+mon.slice(5))+"월 차량출고목록을 지웠어요."; }).catch(function(err){ console.error(err); $("ccMsg").textContent="지우지 못했어요."; }); };
   function clCars(mon){
-    return carRows.filter(function(r){ return String(r.data.date||"").slice(0,7)===mon && mok(r.data.shipper); })
+    var b=carRows.filter(function(r){ return String(r.data.date||"").slice(0,7)===mon && mok(r.data.shipper); });
+    var c=ccRowsOf(mon).map(function(o,i){ return {id:"cc-"+i, cc:true, data:Object.assign({}, o, {__cc:true, dest:o["도착지"]||"", closed:true, createdAt:i})}; });
+    return b.concat(c)
       .sort(function(a,b){ return String(a.data.date||"").localeCompare(String(b.data.date||"")) || (a.data.createdAt||0)-(b.data.createdAt||0); });
   }
   function carRowVals(x){
+    if(x&&x.__cc) return ccVals(x);
     var box=n0(x.boxes), plt=n0(x.plt), cq=coolQ(x), etc=x.etcMat?box:0;
     var q=workUnit(x)+(plt?0:(box?rateOf("box")+rateOf("palletize"):0));
     var note=[x.memo||""], extra=[];
@@ -4338,7 +4448,12 @@ th{font-size:11px;font-weight:500;background:transparent}
   function clRender(){ try{ pvSchedule(); }catch(e){}
 
     var mon=$("clMonth").value||thisMonth(), cars=clCars(mon), cg=clClaimGroups(mon,$("clNoMis").checked), warn=[];
-    var ct=0; cars.forEach(function(r){ var c=carRowVals(r.data); ct+=c.total; if(c.extra.length) warn.push({t:"차량출고 "+mmdd(r.data.date)+" "+(r.data.dest||"")+": "+c.extra.join(", ")+" (양식에 칸이 없어 비고에 적어요)", car:r.id, date:r.data.date}); if(!r.data.closed) warn.push({t:"차량출고 "+mmdd(r.data.date)+" "+(r.data.dest||"")+": 아직 미마감이에요.", car:r.id, date:r.data.date}); });
+    try{ ccRender(); }catch(e){ console.error(e); }
+    var ccSeen={}; cars.forEach(function(r){ if(!r.cc) ccSeen[String(r.data.date)+"|"+String(r.data.dest||"").replace(/\s+/g,"")]=1; });
+    cars.forEach(function(r){ if(!r.cc) return; var c=carRowVals(r.data), nm="차량출고 "+mmdd(r.data.date)+" "+(r.data.dest||"");
+      if(c.fileTotal!=null && Math.abs(c.fileTotal-c.total)>0.5) warn.push(nm+": 엑셀 총합계 "+won(c.fileTotal)+"와 단가로 계산한 "+won(c.total)+"이 달라요. 양식에는 단가·수량이 들어가요.");
+      if(ccSeen[String(r.data.date)+"|"+String(r.data.dest||"").replace(/\s+/g,"")]) warn.push(nm+": 차량출고(B2B) 화면에도 같은 날·같은 도착지 건이 있어요. 두 번 들어가지 않는지 확인해 주세요."); });
+    var ct=0; cars.forEach(function(r){ var c=carRowVals(r.data); ct+=c.total; if(r.cc) return; if(c.extra.length) warn.push({t:"차량출고 "+mmdd(r.data.date)+" "+(r.data.dest||"")+": "+c.extra.join(", ")+" (양식에 칸이 없어 비고에 적어요)", car:r.id, date:r.data.date}); if(!r.data.closed) warn.push({t:"차량출고 "+mmdd(r.data.date)+" "+(r.data.dest||"")+": 아직 미마감이에요.", car:r.id, date:r.data.date}); });
     var nrow=cg.reduce(function(a,g){ return a+g.rows.length; },0);
     cg.forEach(function(g){ var d=g.rows[0].data; if(!d.type) warn.push("클레임 "+(d.waybill||"")+": 분류(아워사고/택배사고)가 비어 있어요."); });
     var noPrice=[]; cg.forEach(function(g){ g.rows.forEach(function(r){ var d=r.data; if(d.reason!=="누락" && !(num(d.price)>0)) noPrice.push((d.waybill||"송장 없음")+" "+(d.reason||"사유 없음")); }); });
@@ -4432,7 +4547,7 @@ th{font-size:11px;font-weight:500;background:transparent}
   function sstList(t){ return (t.match(/<si>[\s\S]*?<\/si>/g)||[]).map(function(si){ return (si.replace(/<rPh[\s\S]*?<\/rPh>/g,"").match(/<t[^>]*>[\s\S]*?<\/t>/g)||[]).map(function(x){ return x.replace(/<[^>]+>/g,""); }).join("").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/&amp;/g,"&"); }); }
   function edText(ed, ref, sst){ var c=ed.get(ref); if(!c) return ""; return c.t==="s"?(sst[+c.v]||""):String(c.v||""); }
   function totalRow(ed, sst, from){ var rs=ed.rowNums(); for(var i=0;i<rs.length;i++){ var r=rs[i]; if(r<=from) continue; if(/^\s*합\s*계/.test(edText(ed,"A"+r,sst))||/^\s*합\s*계/.test(edText(ed,"B"+r,sst))) return r; } return 0; }
-  var CAR_KEYS=["마감반영","출고일","상차지","도착지","제품","BOX","P/T","아이스팩(중)","아이스팩(대)","PCM","드라이","기타부자재","박스단가","아이스팩(중)단가","아이스팩(대)단가","PCM단가","드라이아이스단가","기타부자재단가","작업비단가","상하차비단가","파렛트이동전표단가","배차비용","비고"];
+  var CL_CAR_KEYS=["마감반영","출고일","상차지","도착지","제품","BOX","P/T","아이스팩(중)","아이스팩(대)","PCM","드라이","기타부자재","박스단가","아이스팩(중)단가","아이스팩(대)단가","PCM단가","드라이아이스단가","기타부자재단가","작업비단가","상하차비단가","파렛트이동전표단가","배차비용","비고"];
   function fillCar(xmlT, cars, sst){
     var ed=SheetEd(xmlT), col={}, nc;
     for(var c=0;c<60;c++){ var L=colL(c), h=edText(ed,L+"1",sst).replace(/\s+/g,""); if(h && col[h]==null) col[h]=L; }
@@ -4441,7 +4556,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     var INP=["마감반영","출고일","상차지","도착지","제품","BOX","P/T","아이스팩(중)","아이스팩(대)","PCM","드라이","기타부자재","배차비용","비고"], hasPcm=!!(col["PCM"]&&col["PCM단가"]);
     for(var r=2;r<=last;r++) INP.forEach(function(k){ if(col[k]) ed.set(col[k]+r,""); });
     cars.forEach(function(rec,i){ var r=i+2, cv=carRowVals(rec.data), v=cv.v; if(!hasPcm && cv.pcmNote) v["비고"]=[v["비고"],cv.pcmNote].filter(Boolean).join(" / ");
-      CAR_KEYS.forEach(function(k){ if(col[k]) ed.set(col[k]+r, v[k]); }); });
+      CL_CAR_KEYS.forEach(function(k){ if(col[k]) ed.set(col[k]+r, v[k]); }); });
     // 아이스팩 합계 수식에 PCM이 빠진 줄은 넣어 줌
     var ic=col["아이스팩합계"];
     if(hasPcm && ic) for(var r2=2;r2<=last;r2++){ var g=ed.get(ic+r2), add=col["PCM"]+r2+"*"+col["PCM단가"]+r2; if(g && g.f && g.f.replace(/\$/g,"").indexOf(add)<0) ed.setF(ic+r2, g.f+"+"+add); }
@@ -5797,6 +5912,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       db.collection("closeedit").onSnapshot(function(snap){ var m={}; snap.docs.forEach(function(x){ var d=x.data()||{}, mon=d.mon||(x.id.slice(0,4)+"-"+x.id.slice(4)), o={}; (d.list||[]).forEach(function(e){ if(e&&e.s&&e.r) o[e.s+"!"+e.r]=e.v; }); m[mon]=o; }); pvEdits=m; pvMemo={}; if(pvBook){ pvRender(); pvTabs(); } }, function(err){ console.error(err); });
       db.collection("retship").onSnapshot(function(snap){ retRows=snap.docs.map(function(s){ return {id:s.id, data:s.data()||{}}; }); $("retSave").disabled=false; retRender(); try{ clRender(); }catch(e){} }, function(err){ $("retFoot").textContent="반품 목록을 불러오지 못했어요."; console.error(err); });
       db.collection("codship").onSnapshot(function(snap){ codRows=snap.docs.map(function(s){ return {id:s.id, data:s.data()||{}}; }); $("codSave").disabled=false; codRender(); try{ retRender(); }catch(e){} try{ clRender(); }catch(e){} }, function(err){ $("codFoot").textContent="착불 목록을 불러오지 못했어요."; console.error(err); });
+      db.collection("closecar").onSnapshot(function(snap){ ccDocs={}; snap.docs.forEach(function(x){ ccDocs[x.id]=x.data()||{}; }); try{ clRender(); }catch(e){ console.error(e); } }, function(err){ $("ccMsg").textContent="차량출고목록을 불러오지 못했어요."; console.error(err); });
       db.collection("b2b").onSnapshot(function(snap){
         carRows=snap.docs.map(function(s){ return {id:s.id, data:s.data()||{}}; });
         $("carSave").disabled=false; renderCar(); clRender();
