@@ -1175,6 +1175,11 @@ th{font-size:11px;font-weight:500;background:transparent}
       <div class="tableWrap" style="overflow:auto"><table style="width:100%;min-width:560px;font-size:12px"><thead><tr><th>자료</th><th>채우는 시트</th><th>이 달 날짜</th><th>합계</th><th>마지막 올림</th><th></th></tr></thead><tbody id="shList"></tbody></table></div>
       <ul id="shWarn" style="margin:6px 0 0;padding-left:18px;font-size:12px"></ul>
     </div>
+    <div class="card" id="hsBox" hidden>
+      <b style="font-size:13px">📺 홈쇼핑 품목별 열 <span style="font-weight:400;color:var(--muted);font-size:12px">· 홈쇼핑 출고현황의 박스가 홈쇼핑 시트 어느 열에 들어갈지예요. 한 번 고르면 모든 PC에서 다음 달부터 자동으로 들어가요.</span></b>
+      <div id="hsMsg" style="font-size:12px;margin:6px 0"></div>
+      <div class="tableWrap" style="overflow:auto"><table style="width:100%;min-width:640px;font-size:12px"><thead><tr><th>쇼핑몰</th><th>박스 안 품목</th><th>이 달</th><th>들어갈 열</th></tr></thead><tbody id="hsList"></tbody></table></div>
+    </div>
     <div class="card" id="pvBox">
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><b style="font-size:13px">📄 정산 양식 미리보기</b><button type="button" class="b" id="pvOpen">👀 미리보기 열기</button><span style="font-size:12px;color:var(--muted)">큰 창으로 띄워서 보고, 칸을 바로 고칠 수 있어요</span></div>
     </div>
@@ -4471,6 +4476,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       if(miss.length) warn.push(k[1]+": 자료 없는 평일 "+miss.length+"일 ("+miss.join(", ")+"일) · 휴무가 아니면 올려 주세요.");
     });
     ((shDocs["bx-"+ymK]||{}).warn||[]).forEach(function(w){ if(/≠ 박스 합/.test(w)) warn.push("박스정리표 "+w); });
+    var hsUn=hsUnresolved(ymK); if(hsUn.length) warn.push("홈쇼핑 열을 못 찾은 박스 "+hsUn.length+"종 "+hsUn.reduce(function(a,g){ return a+hsGroupBoxes(g); },0)+"박스는 빠져요: "+hsUn.slice(0,3).map(function(g){ return g.label+" · "+g.mk; }).join(", ")+(hsUn.length>3?" 외":"")+" · '홈쇼핑 품목별 열'에서 골라 주세요.");
     ((shDocs["jj-"+ymK]||{}).warn||[]).forEach(function(w){ if(/^고객사/.test(w)) warn.push("제주도서: "+w); });
     clCheckRun(mon); if(clTplMeta && clChk.key===clChkKey(mon)){ var edM=pvEdits[mon]||{}, hasHe=Object.keys(edM).some(function(k){ var mm=k.match(/^일반!AZ(\d+)$/); return mm&&+mm[1]>=5&&+mm[1]<=35&&+edM[k]; }); warn=warn.concat(clChk.list.filter(function(x){ return !(hasHe&&/^해체비가 비어 있어요/.test(x)); })); }
     var ul=$("clWarn"); ul.textContent=""; warn.forEach(function(w){ var li=document.createElement("li"); li.textContent=(w&&w.t)||w; var g=clWarnGo(w); if(g){ li.className="go"; li.title="눌러서 고치러 가기"; li.onclick=g; } ul.appendChild(li); }); $("clWarnBox").hidden=!warn.length;
@@ -5154,7 +5160,71 @@ th{font-size:11px;font-weight:500;background:transparent}
   }
   // 홈쇼핑: 합포장(없으면 송장·수령인) = 한 박스, 품목코드 + 쇼핑몰로 열 찾기
   var HS_MAP=[["201991000083","","V"],["201991000168","","W"],["201978000064","","W"],["201978000079","CJ","B"],["201991000052","CJ","E"],["202008000064","CJ","C"],["201991000039","CJ","C"],["201978000081","CJ","D"],["201991000055","CJ","P"],["202008000006","NS","W"],["201978000108","NS","AI"],["201978000111","NS","AI"],["201978000080","NS","AD"],["201978000079","NS","AD"],["201978000081","NS","AD"],["201978000041","NS","AA"],["201978000126","NS","AQ"],["201978000133","NS","AP"]];
-  function shHsCol(code, mall){ for(var i=0;i<HS_MAP.length;i++){ var m=HS_MAP[i]; if(m[0]===code && (m[1]?mall.toLowerCase().indexOf(m[1].toLowerCase())>=0:!mall)) return m[2]; } return ""; }
+  function shHsCol(code, mall){ mall=String(mall||""); for(var i=0;i<HS_MAP.length;i++){ var m=HS_MAP[i]; if(m[0]===code && (m[1]?mall.toLowerCase().indexOf(m[1].toLowerCase())>=0:(!mall||/공영/.test(mall)))) return m[2]; } return ""; }
+  // ---- 홈쇼핑 품목별 열: 한 번 고르면 hsrule 에 저장되어 모든 PC에서 자동 ----
+  var hsRules={}, hsOpts=null, hsOptsV="";
+  function hsMk(mall){ mall=String(mall||""); if(!mall||/공영/.test(mall)) return "공영"; if(/NS/i.test(mall)) return "NS"; if(/CJ/i.test(mall)) return "CJ"; return mall.replace(/[\/|+]/g,"_"); }
+  function hsKey(mk, codes){ return mk+"|"+codes.slice().sort().join("+"); }
+  function hsDocId(key){ return key.replace(/[\/]/g,"_"); }
+  // 박스 한 묶음(같은 쇼핑몰·같은 품목 조합)의 열: 지정한 열 → 품목마다 열이 같으면 그 열
+  function hsResolve(g){
+    var r=hsRules[g.key]; if(r&&r.col) return {col:r.col, src:"지정"};
+    var cols=g.codes.map(function(c){ var rr=hsRules[hsKey(g.mk,[c])]; return rr&&rr.col?rr.col:shHsCol(c, g.mall); });
+    if(cols.length&&cols.every(function(c){ return c&&c===cols[0]; })) return {col:cols[0], src:"기본표"};
+    return {col:"", src:""};
+  }
+  function hsGroupsOf(ym){ var d=shDocs["hs-"+ym]; return d&&d.groups?Object.keys(d.groups).map(function(k){ return d.groups[k]; }):null; }
+  function hsDaysFor(ym){
+    var d=shDocs["hs-"+ym]; if(!d) return null; var gs=hsGroupsOf(ym); if(!gs) return d.days||null;
+    var days={}; gs.forEach(function(g){ var c=hsResolve(g).col; if(!c) return; Object.keys(g.days||{}).forEach(function(dd){ var x=days[dd]=days[dd]||{}; x[c]=(x[c]||0)+(+g.days[dd]||0); }); });
+    return days;
+  }
+  function hsGroupBoxes(g){ return Object.keys(g.days||{}).reduce(function(a,d){ return a+(+g.days[d]||0); },0); }
+  function hsUnresolved(ym){ return (hsGroupsOf(ym)||[]).filter(function(g){ return !hsResolve(g).col; }); }
+  function hsLoadOpts(){
+    if(!clTplMeta) return Promise.resolve(null);
+    if(hsOpts&&hsOptsV===clTplMeta.v) return Promise.resolve(hsOpts);
+    return clLoadTpl().then(function(bytes){
+      var buf=bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset+bytes.byteLength), z=unzip(buf);
+      return clSheetPaths(z).then(function(sp){ var ph=sp.paths["홈쇼핑"]; if(!ph||!z[ph]) return null;
+        return Promise.all([inflateText(z[ph]), z["xl/sharedStrings.xml"]?inflateText(z["xl/sharedStrings.xml"]):""]).then(function(t){
+          var sst=sstList(t[1]), ed=SheetEd(t[0]), cols=shHsCols(t[0], sst), all=[], grp="", out=[];
+          function cn(c){ var n=0; for(var i=0;i<c.length;i++) n=n*26+(c.charCodeAt(i)-64); return n; }
+          var maxC=cols.reduce(function(a,c){ return Math.max(a,cn(c)); },0);
+          for(var k=1;k<=maxC;k++){ var L=colL(k-1), g1=String(edText(ed,L+"1",sst)||"").trim(); if(g1) grp=g1; all[k]=grp; }
+          cols.forEach(function(c){ var nm=String(edText(ed,c+"2",sst)||"").replace(/\s+/g," ").trim(), sz=String(edText(ed,c+"3",sst)||"").trim(); out.push({col:c, label:(all[cn(c)]?all[cn(c)]+" · ":"")+nm+(sz?" ("+sz+")":"")}); });
+          hsOpts=out; hsOptsV=clTplMeta.v; return out;
+        });
+      });
+    });
+  }
+  function hsRender(){
+    var box=$("hsBox"); if(!box) return; var ym=($("clMonth").value||thisMonth()).replace("-",""), d=shDocs["hs-"+ym], gs=hsGroupsOf(ym), tb=$("hsList"), msg=$("hsMsg");
+    tb.textContent=""; box.hidden=!d;
+    if(!d) return;
+    if(!gs){ msg.textContent="홈쇼핑 출고현황을 한 번 다시 올려 주시면, 품목별로 들어갈 열이 여기에 나와요."; return; }
+    var un=gs.filter(function(g){ return !hsResolve(g).col; });
+    msg.textContent=un.length?("열을 못 찾은 박스 "+un.length+"종 "+un.reduce(function(a,g){ return a+hsGroupBoxes(g); },0)+"박스 · 한 번 고르면 다음 달부터 자동으로 들어가요"):"모든 박스가 열을 찾았어요. 고친 열은 다음 달부터도 그대로 써요.";
+    gs.sort(function(a,b){ var ua=hsResolve(a).col?1:0, ub=hsResolve(b).col?1:0; return ua-ub || a.mk.localeCompare(b.mk) || hsGroupBoxes(b)-hsGroupBoxes(a); });
+    hsLoadOpts().catch(function(e){ console.error(e); return null; }).then(function(opts){
+      tb.textContent="";
+      gs.forEach(function(g){
+        var res=hsResolve(g), tr=document.createElement("tr"), sel=document.createElement("select"), td=document.createElement("td");
+        if(!res.col) tr.style.background="var(--warn-soft)";
+        [g.mk, g.label, hsGroupBoxes(g)+"박스"].forEach(function(x,i){ tr.appendChild(cell(x, i===2?"n":"")); });
+        var o0=document.createElement("option"); o0.value=""; o0.textContent=res.col&&res.src==="기본표"?"기본표 그대로":"— 열 고르기 —"; sel.appendChild(o0);
+        var list=(opts||[]).slice(); if(res.col && !list.some(function(o){ return o.col===res.col; })) list.push({col:res.col, label:"양식에 없는 열"});
+        list.forEach(function(o){ var op=document.createElement("option"); op.value=o.col; op.textContent=o.col+" · "+o.label; sel.appendChild(op); });
+        var r=hsRules[g.key]; sel.value=r&&r.col?r.col:(res.src==="기본표"?"":"");
+        if(res.src==="기본표"){ var opt=sel.querySelector('option[value="'+res.col+'"]'); if(opt) opt.textContent+=" (기본표)"; }
+        sel.style.cssText="font-size:12px;max-width:340px";
+        sel.onchange=function(){ if(!db) return; var v=sel.value, id=hsDocId(g.key), m=$("hsMsg"); m.textContent="저장 중…";
+          var p=v?db.doc("hsrule/"+id).set({key:g.key, mk:g.mk, codes:g.codes, label:g.label, col:v, at:Date.now(), by:(F.by&&F.by.value||"").trim()}):db.doc("hsrule/"+id).delete();
+          Promise.resolve(p).then(function(){ m.textContent=v?(g.label+" → "+v+" 열로 저장했어요."):(g.label+" 지정을 풀었어요."); }).catch(function(e){ console.error(e); m.textContent="저장하지 못했어요."; }); };
+        td.appendChild(sel); tr.appendChild(td); tb.appendChild(tr);
+      });
+    });
+  }
   function shHomeshop(grids){
     var h=shHead(grids,[["출고처리일"],["품목코드"],["수량"]]); if(!h) throw new Error("head:출고처리일·품목코드·수량");
     var iD=h.col("출고처리일"), iC=h.col("품목코드"), iN=h.col("품목명"), iQ=h.col("수량"), iM=h.col("쇼핑몰명"), iR=h.col("수령인"), iI=h.col("송장번호"), iP=h.col("합포장번호");
@@ -5165,12 +5235,14 @@ th{font-size:11px;font-weight:500;background:transparent}
       if(!id){ noId++; return; }
       var k=d+"|"+mall+"|"+id, p=pk[k]=pk[k]||{d:d, mall:mall, items:{}}, it=p.items[code]=p.items[code]||{name:iN>=0?shStr(r[iN]):"", q:0}; it.q+=shNum(r[iQ]);
     });
-    var days={}, un={};
+    var days={}, un={}, groups={};
+    Object.keys(pk).forEach(function(k){ var p=pk[k], cs=Object.keys(p.items).sort(), mk=hsMk(p.mall), gk=hsKey(mk, cs);
+      var g=groups[gk]=groups[gk]||{key:gk, mk:mk, mall:p.mall, codes:cs, label:cs.map(function(c){ return p.items[c].name+" "+p.items[c].q+"개"; }).join(" + "), days:{}}; g.days[p.d]=(g.days[p.d]||0)+1; });
     Object.keys(pk).forEach(function(k){ var p=pk[k], codes=Object.keys(p.items), cols=codes.map(function(c){ return shHsCol(c,p.mall); });
       if(cols.every(function(c){ return c&&c===cols[0]; })){ var x=days[p.d]=days[p.d]||{}; x[cols[0]]=(x[cols[0]]||0)+1; return; }
       var lab=codes.map(function(c){ return p.items[c].name+" "+p.items[c].q+"개"; }).join(" + ")+(p.mall?" · "+p.mall:""); un[lab]=(un[lab]||0)+1; });
     var w=Object.keys(un).map(function(k){ return k+" → "+un[k]+"박스 (열 미지정)"; }); if(noId) w.push("합포장·송장·수령인이 없는 줄 "+noId+"개는 뺐어요");
-    return {days:days, lines:lines, warn:w, note:""};
+    return {days:days, lines:lines, warn:w, note:"", groups:groups};
   }
   // 출고 완료 상세 현황 → 날짜별 에어캡 · 세트 작업료 (에어캡 계산기 규칙)
   var AIR_FIND=["뚝심 200g","뚝심120g","뚝심 340g","치즈뚝심","장조림","고기 고추장","목우촌참치","골뱅이"], AIR_COUNT=["뚝심","장조림","고기 고추장","목우촌참치"];
@@ -5229,11 +5301,20 @@ th{font-size:11px;font-weight:500;background:transparent}
   // 날짜별로 나눠 달마다 저장 (올린 날짜는 새 값으로 교체)
   function shSave(kind, res, fname){
     var byYm={}; Object.keys(res.days).forEach(function(d){ (byYm[shYm(d)]=byYm[shYm(d)]||{})[d]=res.days[d]; });
+    var gYm={}; if(res.groups) Object.keys(res.groups).forEach(function(gk){ var g=res.groups[gk]; Object.keys(g.days).forEach(function(d){ var ym=shYm(d), o=gYm[ym]=gYm[ym]||{}, x=o[gk]=o[gk]||{key:g.key, mk:g.mk, mall:g.mall, codes:g.codes, label:g.label, days:{}}; x.days[d]=g.days[d]; if(!byYm[ym]) byYm[ym]={}; }); });
     var yms=Object.keys(byYm); if(!yms.length) return Promise.resolve([]);
     var by=(F.by&&F.by.value||"").trim();
     return Promise.all(yms.map(function(ym){
       var id=kind+"-"+ym, old=(shDocs[id]&&shDocs[id].days)||{}, days={}; Object.keys(old).forEach(function(d){ days[d]=old[d]; }); Object.keys(byYm[ym]).forEach(function(d){ days[d]=byYm[ym][d]; });
-      return Promise.resolve(db.doc("closeship/"+id).set({kind:kind, ym:ym, days:days, warn:(res.warn||[]).slice(0,40), note:res.note||"", file:fname, at:Date.now(), by:by})).then(function(){ return ym; });
+      var doc={kind:kind, ym:ym, days:days, warn:(res.warn||[]).slice(0,40), note:res.note||"", file:fname, at:Date.now(), by:by};
+      if(res.groups){ // 새 파일에 있는 날짜는 새 것으로, 나머지 날짜는 예전 묶음을 그대로
+        var nw=gYm[ym]||{}, nd={}; Object.keys(nw).forEach(function(gk){ Object.keys(nw[gk].days).forEach(function(d){ nd[d]=1; }); }); Object.keys(byYm[ym]).forEach(function(d){ nd[d]=1; });
+        var og=(shDocs[id]&&shDocs[id].groups)||{}, gs={};
+        Object.keys(og).forEach(function(gk){ var g=og[gk], keep={}; Object.keys(g.days||{}).forEach(function(d){ if(!nd[d]) keep[d]=g.days[d]; }); if(Object.keys(keep).length) gs[gk]={key:g.key, mk:g.mk, mall:g.mall||"", codes:g.codes, label:g.label, days:keep}; });
+        Object.keys(nw).forEach(function(gk){ var a=gs[gk], b=nw[gk]; if(!a){ gs[gk]=b; return; } Object.keys(b.days).forEach(function(d){ a.days[d]=b.days[d]; }); });
+        doc.groups=gs;
+      }
+      return Promise.resolve(db.doc("closeship/"+id).set(doc)).then(function(){ return ym; });
     }));
   }
   function shSum(o){ var s=0; Object.keys(o||{}).forEach(function(d){ var x=o[d]; Object.keys(x).forEach(function(c){ s+=+x[c]||0; }); }); return s; }
@@ -5248,22 +5329,25 @@ th{font-size:11px;font-weight:500;background:transparent}
       [SH_KIND[k].label, SH_KIND[k].sheet, nd?nd+(k==="jj"?"건":"일"):"없음", tot||"-", when].forEach(function(t){ var td=document.createElement("td"); td.textContent=t; tr.appendChild(td); });
       var td=document.createElement("td"); if(d){ var b=document.createElement("button"); b.type="button"; b.className="b"; b.textContent="비우기"; b.style.cssText="font-size:11px;padding:2px 8px"; b.onclick=function(){ if(!confirm(SH_KIND[k].label+" "+ym.slice(4)*1+"월 자료를 지울까요? 모두의 화면에서 지워져요.")) return; Promise.resolve(db.doc("closeship/"+k+"-"+ym).delete()).then(function(){ $("shMsg").textContent="지웠어요."; }); }; td.appendChild(b); } tr.appendChild(td);
       tb.appendChild(tr);
-      if(d) (d.warn||[]).forEach(function(w){ var li=document.createElement("li"); li.textContent=SH_KIND[k].label.replace(/^\S+\s/,"")+": "+w; wl.appendChild(li); });
+      var ws=d?(k==="hs"&&d.groups?hsUnresolved(ym).map(function(g){ return g.label+" · "+g.mk+" → "+hsGroupBoxes(g)+"박스 (열 미지정 · 아래 '홈쇼핑 품목별 열'에서 골라 주세요)"; }).concat((d.warn||[]).filter(function(w){ return !/열 미지정/.test(w); })):(d.warn||[])):[];
+      ws.forEach(function(w){ var li=document.createElement("li"); li.textContent=SH_KIND[k].label.replace(/^\S+\s/,"")+": "+w; wl.appendChild(li); });
     });
+    try{ hsRender(); }catch(e){ console.error(e); }
   }
   function shErr(err){ var m=String(err&&err.message||""); if(/^head:/.test(m)) return "머리글에 "+m.slice(5)+" 칸이 없어요. 맞는 파일인지 확인해 주세요."; if(m==="pw") return "엑셀 암호가 달라서 열지 못했어요."; return xlsxErr(err); }
   document.querySelectorAll("[data-sh]").forEach(function(b){ b.onclick=function(){ if(!db) return; shKind=b.getAttribute("data-sh"); $("shFile").value=""; $("shFile").click(); }; });
   $("shFile").addEventListener("change", function(){
     var fs=Array.prototype.slice.call(this.files||[]), kind=shKind, msg=$("shMsg"); if(!fs.length||!kind||!db) return;
     msg.textContent="읽는 중…";
-    var all={days:{}, lines:0, warn:[], notes:[]};
+    var all={days:{}, lines:0, warn:[], notes:[], groups:null};
     fs.reduce(function(p,f){ return p.then(function(){ return shGrids(f).then(function(g){
       var r=kind==="cp"?shCoupang(g):kind==="hs"?shHomeshop(g):shOutbound(g, kind==="ar");
-      Object.keys(r.days).forEach(function(d){ all.days[d]=r.days[d]; }); all.lines+=r.lines; all.warn=all.warn.concat(r.warn); if(r.note) all.notes.push(r.note); }); }); }, Promise.resolve())
+      Object.keys(r.days).forEach(function(d){ all.days[d]=r.days[d]; }); if(r.groups){ all.groups=all.groups||{}; Object.keys(r.groups).forEach(function(gk){ var a=all.groups[gk], b=r.groups[gk]; if(!a){ all.groups[gk]=JSON.parse(JSON.stringify(b)); return; } Object.keys(b.days).forEach(function(d){ a.days[d]=(a.days[d]||0)+b.days[d]; }); }); } all.lines+=r.lines; all.warn=all.warn.concat(r.warn); if(r.note) all.notes.push(r.note); }); }); }, Promise.resolve())
     .then(function(){
-      var nd=Object.keys(all.days).length; if(!nd){ msg.textContent="넣을 날짜가 없어요. 파일 내용을 확인해 주세요."; return; }
+      var gDays={}; Object.keys(all.groups||{}).forEach(function(gk){ Object.keys(all.groups[gk].days).forEach(function(d){ gDays[d]=1; }); });
+      var nd=Object.keys(all.days).length||Object.keys(gDays).length; if(!nd){ msg.textContent="넣을 날짜가 없어요. 파일 내용을 확인해 주세요."; return; }
       msg.textContent="저장 중…";
-      return shSave(kind, {days:all.days, warn:all.warn, note:all.notes.join(" · ")}, fs.map(function(f){ return f.name; }).join(", ")).then(function(yms){
+      return shSave(kind, {days:all.days, warn:all.warn, note:all.notes.join(" · "), groups:all.groups}, fs.map(function(f){ return f.name; }).join(", ")).then(function(yms){
         msg.textContent=SH_KIND[kind].label.replace(/^\S+\s/,"")+" "+nd+"일치를 저장했어요 ("+yms.map(function(y){ return +y.slice(4)+"월"; }).join(", ")+")"+(all.notes.length?" · "+all.notes.join(" · "):"")+(all.warn.length?" · 확인할 품목 "+all.warn.length+"개":"");
       });
     }).catch(function(err){ console.error(err); msg.textContent=shErr(err); });
@@ -5316,7 +5400,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       ps.forEach(function(nm, i){
         var x=xs[i], plan={name:nm, cols:[], days:{}}, add=function(days, colOf){ Object.keys(days||{}).forEach(function(d){ var o=plan.days[d]=plan.days[d]||{}; Object.keys(days[d]).forEach(function(k){ var c=colOf(k); if(c) o[c]=(o[c]||0)+(+days[d][k]||0); }); }); };
         if(nm==="쿠팡택배"&&D("cp")){ plan.cols=CP_COLS.slice(); add(D("cp"), function(c){ return c; }); }
-        if(nm==="홈쇼핑"&&D("hs")){ plan.cols=shHsCols(x, sst); add(D("hs"), function(c){ return c; }); }
+        if(nm==="홈쇼핑"&&hsDaysFor(ym)){ plan.cols=shHsCols(x, sst); add(hsDaysFor(ym), function(c){ return c; }); }
         if(nm==="일반"){
           if(D("bx")){ plan.cols=plan.cols.concat(BX_ALL); add(D("bx"), function(c){ return c; }); }
           if(D("il")){ var a=shFindCol(x,sst,"에어캡"), s=shFindCol(x,sst,"작업료_세트/홈쇼핑"); [a,s].forEach(function(c){ if(c) plan.cols.push(c); }); add(D("il"), function(k){ return k==="air"?a:k==="set"?s:""; }); }
@@ -5911,6 +5995,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       db.collection("closeedit").onSnapshot(function(snap){ var m={}; snap.docs.forEach(function(x){ var d=x.data()||{}, mon=d.mon||(x.id.slice(0,4)+"-"+x.id.slice(4)), o={}; (d.list||[]).forEach(function(e){ if(e&&e.s&&e.r) o[e.s+"!"+e.r]=e.v; }); m[mon]=o; }); pvEdits=m; pvMemo={}; if(pvBook){ pvRender(); pvTabs(); } }, function(err){ console.error(err); });
       db.collection("retship").onSnapshot(function(snap){ retRows=snap.docs.map(function(s){ return {id:s.id, data:s.data()||{}}; }); $("retSave").disabled=false; retRender(); try{ clRender(); }catch(e){} }, function(err){ $("retFoot").textContent="반품 목록을 불러오지 못했어요."; console.error(err); });
       db.collection("codship").onSnapshot(function(snap){ codRows=snap.docs.map(function(s){ return {id:s.id, data:s.data()||{}}; }); $("codSave").disabled=false; codRender(); try{ retRender(); }catch(e){} try{ clRender(); }catch(e){} }, function(err){ $("codFoot").textContent="착불 목록을 불러오지 못했어요."; console.error(err); });
+      db.collection("hsrule").onSnapshot(function(snap){ hsRules={}; snap.docs.forEach(function(x){ var d=x.data()||{}; if(d.key) hsRules[d.key]=d; }); try{ shRender(); }catch(e){} try{ clRender(); }catch(e){ console.error(e); } }, function(err){ console.error(err); });
       db.collection("closecar").onSnapshot(function(snap){ ccDocs={}; snap.docs.forEach(function(x){ ccDocs[x.id]=x.data()||{}; }); try{ clRender(); }catch(e){ console.error(e); } }, function(err){ $("ccMsg").textContent="차량출고목록을 불러오지 못했어요."; console.error(err); });
       db.collection("b2b").onSnapshot(function(snap){
         carRows=snap.docs.map(function(s){ return {id:s.id, data:s.data()||{}}; });
