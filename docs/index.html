@@ -1167,6 +1167,7 @@ th{font-size:11px;font-weight:500;background:transparent}
         <input type="file" id="jjFile" accept=".xlsx,.xlsm" multiple hidden>
         <input type="file" id="shFile" accept=".xlsx,.csv" multiple hidden>
       </div>
+      <div style="font-size:12px;color:var(--muted);margin:-2px 0 6px">새 전산 통합관리 파일은 한 파일을 여러 버튼에 올려도 돼요. 버튼마다 맞는 채널 줄만 읽어요 (도착보장 = 판매 채널명에 '도착보장'이나 '토스', 일반 = 그 밖의 채널, 쿠팡 = 비고 쿠팡로켓프레시, 홈쇼핑 = 판매 채널명 ns홈쇼핑·공영홈쇼핑·대한통운(직택배)홈쇼핑).</div>
       <div id="shBxWrap" hidden style="margin:4px 0 8px">
         <textarea id="shBxText" rows="6" style="width:100%;font-size:12px;font-family:inherit" placeholder="날짜 12/3&#10;1차 냉장 건수=120 굴=80 T135=30&#10;1차 상온 극소1호=3 …"></textarea>
         <div class="btns" style="margin-top:4px"><button type="button" class="b primary" id="shBxGo">일반 시트 자료로 넣기</button><span style="font-size:12px;color:var(--muted)">Claude에게 박스정리표 사진을 보내 받은 텍스트를 그대로 붙여넣으세요. 같은 날짜는 새 값으로 바뀌어요.</span></div>
@@ -5137,6 +5138,35 @@ th{font-size:11px;font-weight:500;background:transparent}
     }
     return null;
   }
+  // ---- 새 전산(통합관리) 양식: 판매 채널명·상품코드·상품명·박스별 수량(주문수량)·출고지시일. 한 파일에 채널이 섞여 있어서 버튼에 맞는 채널 줄만 읽음 ----
+  // 쿠팡 = 비고 '쿠팡로켓프레시', 공영 = 판매 채널명 '공영홈쇼핑', NS = 판매 채널명 'ns홈쇼핑', CJ온스타일 = 판매 채널명 '대한통운(직택배)홈쇼핑' (효빈님 2027-01-02)
+  var SH_CH={
+    cp:{name:"쿠팡", ok:function(c,m){ return /로켓프레시|로켓그로스/.test(m) || /쿠팡/.test(c); }},
+    hs:{name:"홈쇼핑", ok:function(c,m){ return /홈쇼핑|온스타일/.test(m) || /홈쇼핑|온스타일/.test(c); }},
+    ar:{name:"도착보장", ok:function(c){ return /도착보장|토스/.test(c); }},
+    il:{name:"일반", ok:function(c){ return !/도착보장|토스/.test(c); }}
+  };
+  function shNewFmt(h){ return h.col("판매채널명")>=0 && h.col("쇼핑몰명")<0; }
+  // 읽을 줄: 취소 줄 빼고, 새 양식이면 이 버튼의 채널만
+  function shPick(h, kind){
+    var rows=h.rows.slice(h.hr+1), iS=h.col("출고상태"), cancel=0;
+    if(iS>=0) rows=rows.filter(function(r){ if(/취소/.test(shStr(r[iS]))){ cancel++; return false; } return true; });
+    var iM0=h.col("쇼핑몰명");
+    if(!shNewFmt(h)) return {rows:rows, note:cancel?("취소 "+cancel+"줄은 뺐어요"):"", mall:function(r){ return iM0>=0?shStr(r[iM0]):""; }};
+    var iCh=h.col("판매채널명"), iB=h.col("비고"), t=SH_CH[kind], keep=[], out={}, n=0;
+    var memo=function(r){ return iB>=0?shStr(r[iB]):""; };
+    rows.forEach(function(r){ var ch=shStr(r[iCh]), m=memo(r); if(!ch&&!m){ keep.push(r); return; } if(t.ok(ch,m)){ keep.push(r); n++; } else { var lb=ch+(m&&m!==ch?"·"+m:""); out[lb]=(out[lb]||0)+1; } });
+    if(!n) throw new Error("chan:"+t.name+"|"+Object.keys(out).join(", "));
+    var ex=Object.keys(out).map(function(c){ return c+" "+out[c]+"줄"; });
+    return {rows:keep, note:"새 전산 양식"+(ex.length?" · 다른 채널이라 뺀 줄: "+ex.join(", "):"")+(cancel?" · 취소 "+cancel+"줄 뺌":""), mall:function(r){ var c=shStr(r[iCh]); if(/직택배/.test(c)) return "CJ온스타일"; if(/홈쇼핑|온스타일/.test(c)) return c; return memo(r)||c; }};
+  }
+  // 날짜: 예전 양식은 첫 열 그대로, 새 양식은 그 줄에 날짜가 있는 첫 열
+  function shDateOf(h, names){
+    var cols=names.map(function(n){ return h.col(n); }).filter(function(i){ return i>=0; }), nf=shNewFmt(h);
+    return function(r){ if(!nf) return cols.length?shDay(r[cols[0]]):""; for(var i=0;i<cols.length;i++){ var d=shDay(r[cols[i]]); if(d) return d; } return ""; };
+  }
+  // 수량: 새 양식은 박스별 수량(한 주문이 여러 박스면 주문수량은 첫 줄에만 있음), 없으면 수량·주문수량
+  function shQtyOf(h){ var a=h.col("박스별수량"), b=h.col("수량","주문수량"); return function(r){ var v=a>=0?shStr(r[a]):""; return v!==""?shNum(v):b>=0?shNum(r[b]):0; }; }
   // 쿠팡: 수량 ÷ 입수 = 박스, 남는 수량은 쿠팡 샘플(C) 1박스
   function shCpCol(name, mall){
     var n=shNs(name);
@@ -5145,18 +5175,19 @@ th{font-size:11px;font-weight:500;background:transparent}
     if(/(700|850)g|펫|사료/.test(n)) return "J"; if(/450g|주부9단/.test(n)) return "D"; return "";
   }
   function shCoupang(grids){
-    var h=shHead(grids,[["출고처리일","출고확정일","출고요청일"],["수량"],["품목코드"]]); if(!h) throw new Error("head:출고처리일·수량·품목코드");
-    var iD=h.col("출고처리일","출고확정일","출고요청일"), iQ=h.col("수량"), iC=h.col("품목코드"), iN=h.col("품목명"), iM=h.col("쇼핑몰명");
+    var DC=["출고처리일","출고확정일","출고요청일","출고지시일","WAVE처리일","출고등록일","등록일시"];
+    var h=shHead(grids,[DC,["수량","주문수량","박스별수량"],["품목코드","상품코드"]]); if(!h) throw new Error("head:출고처리일·수량·품목코드");
+    var dOf=shDateOf(h, DC), qOf=shQtyOf(h), iC=h.col("품목코드","상품코드"), iN=h.col("품목명","상품명"), pick=shPick(h,"cp");
     var per={}, un={}, days={}, sample=0, lines=0;
-    h.rows.slice(h.hr+1).forEach(function(r){
-      var code=shStr(r[iC]), d=shDay(r[iD]), q=shNum(r[iQ]); if(!code||!d||!q) return; lines++;
-      var name=iN>=0?shStr(r[iN]):"", c=shCpCol(name, iM>=0?shStr(r[iM]):""), ip=+SH_IPSU[code]||0;
+    pick.rows.forEach(function(r){
+      var code=shStr(r[iC]), d=dOf(r), q=qOf(r); if(!code||!d||!q) return; lines++;
+      var name=iN>=0?shStr(r[iN]):"", c=shCpCol(name, pick.mall(r)), ip=+SH_IPSU[code]||0;
       if(!c||!ip){ var u=un[code]=un[code]||{name:name, code:code, qty:0, why:!c?"열 미지정":"입수 없음"}; u.qty+=q; return; }
       var k=d+"|"+code+"|"+c; (per[k]=per[k]||{d:d, c:c, ip:ip, q:0}).q+=q;
     });
     Object.keys(per).forEach(function(k){ var p=per[k], b=Math.floor(p.q/p.ip), rem=p.q%p.ip, x=days[p.d]=days[p.d]||{};
       if(b) x[p.c]=(x[p.c]||0)+b; if(rem){ x.C=(x.C||0)+1; sample++; } });
-    return {days:days, lines:lines, warn:Object.keys(un).map(function(k){ var u=un[k]; return u.name+" ("+u.code+") "+u.qty+"개 · "+u.why; }), note:sample?("남는 수량을 샘플 박스로 "+sample+"건 넣었어요"):""};
+    return {days:days, lines:lines, warn:Object.keys(un).map(function(k){ var u=un[k]; return u.name+" ("+u.code+") "+u.qty+"개 · "+u.why; }), note:[pick.note, sample?("남는 수량을 샘플 박스로 "+sample+"건 넣었어요"):""].filter(Boolean).join(" · ")};
   }
   // 홈쇼핑: 합포장(없으면 송장·수령인) = 한 박스, 품목코드 + 쇼핑몰로 열 찾기
   // 12월 정산 양식(공영 W~AE, NS AH~AX) 기준 열. 예전 매크로 표에서 NS는 7칸 밀림
@@ -5228,14 +5259,15 @@ th{font-size:11px;font-weight:500;background:transparent}
     });
   }
   function shHomeshop(grids){
-    var h=shHead(grids,[["출고처리일"],["품목코드"],["수량"]]); if(!h) throw new Error("head:출고처리일·품목코드·수량");
-    var iD=h.col("출고처리일"), iC=h.col("품목코드"), iN=h.col("품목명"), iQ=h.col("수량"), iM=h.col("쇼핑몰명"), iR=h.col("수령인"), iI=h.col("송장번호"), iP=h.col("합포장번호");
+    var DC=["출고처리일","출고지시일","WAVE처리일","출고등록일","등록일시"];
+    var h=shHead(grids,[DC,["품목코드","상품코드"],["수량","주문수량","박스별수량"]]); if(!h) throw new Error("head:출고처리일·품목코드·수량");
+    var dOf=shDateOf(h, DC), qOf=shQtyOf(h), iC=h.col("품목코드","상품코드"), iN=h.col("품목명","상품명"), iR=h.col("수령인","수취인명"), iI=h.col("송장번호"), iP=h.col("합포장번호"), pick=shPick(h,"hs");
     var pk={}, lines=0, noId=0;
-    h.rows.slice(h.hr+1).forEach(function(r){
-      var code=shStr(r[iC]); if(!code) return; var d=shDay(r[iD]); if(!d) return; lines++;
-      var mall=iM>=0?shStr(r[iM]):"", id=(iP>=0&&shStr(r[iP]))||(iI>=0&&shStr(r[iI]))||(iR>=0&&shStr(r[iR])?"수령인:"+shStr(r[iR]):"");
+    pick.rows.forEach(function(r){
+      var code=shStr(r[iC]); if(!code) return; var d=dOf(r); if(!d) return; lines++;
+      var mall=pick.mall(r), id=(iP>=0&&shStr(r[iP]))||(iI>=0&&shStr(r[iI]))||(iR>=0&&shStr(r[iR])?"수령인:"+shStr(r[iR]):"");
       if(!id){ noId++; return; }
-      var k=d+"|"+mall+"|"+id, p=pk[k]=pk[k]||{d:d, mall:mall, items:{}}, it=p.items[code]=p.items[code]||{name:iN>=0?shStr(r[iN]):"", q:0}; it.q+=shNum(r[iQ]);
+      var k=d+"|"+mall+"|"+id, p=pk[k]=pk[k]||{d:d, mall:mall, items:{}}, it=p.items[code]=p.items[code]||{name:iN>=0?shStr(r[iN]):"", q:0}; it.q+=qOf(r);
     });
     var days={}, un={}, groups={};
     Object.keys(pk).forEach(function(k){ var p=pk[k], cs=Object.keys(p.items).sort(), mk=hsMk(p.mall), gk=hsKey(mk, cs);
@@ -5244,7 +5276,7 @@ th{font-size:11px;font-weight:500;background:transparent}
       if(cols.every(function(c){ return c&&c===cols[0]; })){ var x=days[p.d]=days[p.d]||{}; x[cols[0]]=(x[cols[0]]||0)+1; return; }
       var lab=codes.map(function(c){ return p.items[c].name+" "+p.items[c].q+"개"; }).join(" + ")+(p.mall?" · "+p.mall:""); un[lab]=(un[lab]||0)+1; });
     var w=Object.keys(un).map(function(k){ return k+" → "+un[k]+"박스 (열 미지정)"; }); if(noId) w.push("합포장·송장·수령인이 없는 줄 "+noId+"개는 뺐어요");
-    return {days:days, lines:lines, warn:w, note:"", groups:groups};
+    return {days:days, lines:lines, warn:w, note:pick.note, groups:groups};
   }
   // 출고 완료 상세 현황 → 날짜별 에어캡 · 세트 작업료 (에어캡 계산기 규칙)
   var AIR_FIND=["뚝심 200g","뚝심120g","뚝심 340g","치즈뚝심","장조림","고기 고추장","목우촌참치","골뱅이"], AIR_COUNT=["뚝심","장조림","고기 고추장","목우촌참치"];
@@ -5266,16 +5298,17 @@ th{font-size:11px;font-weight:500;background:transparent}
     return {air:air, set:set+gift};
   }
   function shOutbound(grids, arrival){
-    var h=shHead(grids,[["송장번호"],["품목명"],["수량"],["출고확정일","출고요청일"]]); if(!h) throw new Error("head:송장번호·품목명·수량·출고확정일");
-    var iI=h.col("송장번호"), iN=h.col("품목명"), iQ=h.col("수량"), iD=h.col("출고확정일","출고요청일"), iReg=h.col("출고등록일"), iReq=h.col("출고요청일");
+    var DC=["출고확정일","출고요청일","출고지시일","WAVE처리일","출고등록일","등록일시"];
+    var h=shHead(grids,[["송장번호"],["품목명","상품명"],["수량","주문수량","박스별수량"],DC]); if(!h) throw new Error("head:송장번호·품목명·수량·출고확정일");
+    var iI=h.col("송장번호"), iN=h.col("품목명","상품명"), qOf=shQtyOf(h), dOf=shDateOf(h, DC), iReg=h.col("출고등록일"), iReq=h.col("출고요청일"), pick=shPick(h, arrival?"ar":"il");
     var g={}, skip=0, lines=0;
-    h.rows.slice(h.hr+1).forEach(function(r){
+    pick.rows.forEach(function(r){
       var inv=shStr(r[iI]), item=shStr(r[iN]); if(!inv||!item) return;
       if(arrival && iReg>=0 && iReq>=0 && shDay(r[iReg]).slice(0,7)!==shDay(r[iReq]).slice(0,7)){ skip++; return; }
-      var d=shDay(r[iD]); if(!d) return; lines++; (g[d]=g[d]||[]).push({inv:inv, item:item, qty:shNum(r[iQ])});
+      var d=dOf(r); if(!d) return; lines++; (g[d]=g[d]||[]).push({inv:inv, item:item, qty:qOf(r)});
     });
     var days={}; Object.keys(g).forEach(function(d){ var x=shAirDay(g[d], arrival?20:40); days[d]={air:x.air, set:x.set}; });
-    return {days:days, lines:lines, warn:[], note:skip?("출고등록일과 출고요청일 월이 다른 "+skip+"줄은 뺐어요"):""};
+    return {days:days, lines:lines, warn:[], note:[pick.note, skip?("출고등록일과 출고요청일 월이 다른 "+skip+"줄은 뺐어요"):""].filter(Boolean).join(" · ")};
   }
   // 박스정리표 텍스트 → 일반 시트 열 (1~3차·추가송장 합)
   var BX_COLS=["건수","2K","굴","T135","3K","바지락","유통","15K","20K","25K","극소1호","극소2호","소","중","대","송장부착","부직포세트"], BX_TEMPS=["상온","냉장","냉동"];
@@ -5336,7 +5369,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     });
     try{ hsRender(); }catch(e){ console.error(e); }
   }
-  function shErr(err){ var m=String(err&&err.message||""); if(/^head:/.test(m)) return "머리글에 "+m.slice(5)+" 칸이 없어요. 맞는 파일인지 확인해 주세요."; if(m==="pw") return "엑셀 암호가 달라서 열지 못했어요."; return xlsxErr(err); }
+  function shErr(err){ var m=String(err&&err.message||""); if(/^head:/.test(m)) return "머리글에 "+m.slice(5)+" 칸이 없어요. 맞는 파일인지 확인해 주세요."; if(m==="pw") return "엑셀 암호가 달라서 열지 못했어요."; if(/^chan:/.test(m)){ var cp=m.slice(5).split("|"); return "이 파일에 "+cp[0]+" 채널 줄이 없어요"+(cp[1]?" (있는 채널: "+cp[1]+")":"")+". 맞는 버튼으로 올렸는지 확인해 주세요."; } return xlsxErr(err); }
   document.querySelectorAll("[data-sh]").forEach(function(b){ b.onclick=function(){ if(!db) return; shKind=b.getAttribute("data-sh"); $("shFile").value=""; $("shFile").click(); }; });
   $("shFile").addEventListener("change", function(){
     var fs=Array.prototype.slice.call(this.files||[]), kind=shKind, msg=$("shMsg"); if(!fs.length||!kind||!db) return;
