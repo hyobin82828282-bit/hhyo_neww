@@ -5155,7 +5155,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     if(!shNewFmt(h)) return {rows:rows, note:cancel?("취소 "+cancel+"줄은 뺐어요"):"", mall:function(r){ return iM0>=0?shStr(r[iM0]):""; }};
     var iCh=h.col("판매채널명"), iB=h.col("비고"), t=SH_CH[kind], keep=[], out={}, n=0;
     var memo=function(r){ return iB>=0?shStr(r[iB]):""; };
-    rows.forEach(function(r){ var ch=shStr(r[iCh]), m=memo(r); if(!ch&&!m){ keep.push(r); return; } if(t.ok(ch,m)){ keep.push(r); n++; } else { var lb=ch+(m&&m!==ch?"·"+m:""); out[lb]=(out[lb]||0)+1; } });
+    rows.forEach(function(r){ var ch=shStr(r[iCh]), m=memo(r); if(!ch&&!m){ if(kind==="il"||kind==="ar") keep.push(r); return; } if(t.ok(ch,m)){ keep.push(r); n++; } else { var lb=ch+(m&&m!==ch?"·"+m:""); out[lb]=(out[lb]||0)+1; } });
     if(!n) throw new Error("chan:"+t.name+"|"+Object.keys(out).join(", "));
     var ex=Object.keys(out).map(function(c){ return c+" "+out[c]+"줄"; });
     return {rows:keep, note:"새 전산 양식"+(ex.length?" · 다른 채널이라 뺀 줄: "+ex.join(", "):"")+(cancel?" · 취소 "+cancel+"줄 뺌":""), mall:function(r){ var c=shStr(r[iCh]); if(/직택배/.test(c)) return "CJ온스타일"; if(/홈쇼핑|온스타일/.test(c)) return c; return memo(r)||c; }};
@@ -5259,7 +5259,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     });
   }
   function shHomeshop(grids){
-    var DC=["출고처리일","출고지시일","WAVE처리일","출고등록일","등록일시"];
+    var DC=["출고처리일","출고확정일","출고지시일","WAVE처리일","출고등록일","등록일시"];
     var h=shHead(grids,[DC,["품목코드","상품코드"],["수량","주문수량","박스별수량"]]); if(!h) throw new Error("head:출고처리일·품목코드·수량");
     var dOf=shDateOf(h, DC), qOf=shQtyOf(h), iC=h.col("품목코드","상품코드"), iN=h.col("품목명","상품명"), iR=h.col("수령인","수취인명"), iI=h.col("송장번호"), iP=h.col("합포장번호"), pick=shPick(h,"hs");
     var pk={}, lines=0, noId=0;
