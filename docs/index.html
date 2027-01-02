@@ -1167,7 +1167,7 @@ th{font-size:11px;font-weight:500;background:transparent}
         <input type="file" id="jjFile" accept=".xlsx,.xlsm" multiple hidden>
         <input type="file" id="shFile" accept=".xlsx,.csv" multiple hidden>
       </div>
-      <div style="font-size:12px;color:var(--muted);margin:-2px 0 6px">새 전산 통합관리 파일은 한 파일을 여러 버튼에 올려도 돼요. 버튼마다 맞는 채널 줄만 읽어요 (도착보장 = 판매 채널명에 '도착보장', 일반 = 그 밖의 채널).</div>
+      <div style="font-size:12px;color:var(--muted);margin:-2px 0 6px">새 전산 통합관리 파일은 한 파일을 여러 버튼에 올려도 돼요. 버튼마다 맞는 채널 줄만 읽어요 (도착보장 = 판매 채널명에 '도착보장'이나 '토스', 일반 = 그 밖의 채널).</div>
       <div id="shBxWrap" hidden style="margin:4px 0 8px">
         <textarea id="shBxText" rows="6" style="width:100%;font-size:12px;font-family:inherit" placeholder="날짜 12/3&#10;1차 냉장 건수=120 굴=80 T135=30&#10;1차 상온 극소1호=3 …"></textarea>
         <div class="btns" style="margin-top:4px"><button type="button" class="b primary" id="shBxGo">일반 시트 자료로 넣기</button><span style="font-size:12px;color:var(--muted)">Claude에게 박스정리표 사진을 보내 받은 텍스트를 그대로 붙여넣으세요. 같은 날짜는 새 값으로 바뀌어요.</span></div>
@@ -5142,8 +5142,8 @@ th{font-size:11px;font-weight:500;background:transparent}
   var SH_CH={
     cp:{name:"쿠팡", ok:function(c){ return /쿠팡/.test(c); }},
     hs:{name:"홈쇼핑", ok:function(c){ return /홈쇼핑|온스타일|공영|NS|CJ/i.test(c); }},
-    ar:{name:"도착보장", ok:function(c){ return /도착보장/.test(c); }},
-    il:{name:"일반", ok:function(c){ return !/도착보장/.test(c); }}
+    ar:{name:"도착보장", ok:function(c){ return /도착보장|토스/.test(c); }},
+    il:{name:"일반", ok:function(c){ return !/도착보장|토스/.test(c); }}
   };
   function shNewFmt(h){ return h.col("판매채널명")>=0 && h.col("쇼핑몰명")<0; }
   // 읽을 줄: 취소 줄 빼고, 새 양식이면 이 버튼의 채널만
