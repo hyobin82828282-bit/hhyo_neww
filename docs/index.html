@@ -1167,7 +1167,7 @@ th{font-size:11px;font-weight:500;background:transparent}
         <input type="file" id="jjFile" accept=".xlsx,.xlsm" multiple hidden>
         <input type="file" id="shFile" accept=".xlsx,.csv" multiple hidden>
       </div>
-      <div style="font-size:12px;color:var(--muted);margin:-2px 0 6px">새 전산 통합관리 파일은 한 파일을 여러 버튼에 올려도 돼요. 버튼마다 맞는 채널 줄만 읽어요 (도착보장 = 판매 채널명에 '도착보장'이나 '토스', 일반 = 그 밖의 채널, 쿠팡 = 비고 쿠팡로켓프레시, 홈쇼핑 = 판매 채널명 ns홈쇼핑·공영홈쇼핑·대한통운(직택배)홈쇼핑).</div>
+      <div style="font-size:12px;color:var(--muted);margin:-2px 0 6px">새 전산 통합관리 파일은 쿠팡·홈쇼핑·출고완료 버튼 중 아무 데나 한 번만 올리면 네 곳에 채널별로 나눠 저장돼요 (도착보장 = 판매 채널명에 '도착보장'이나 '토스', 일반 = 그 밖의 채널, 쿠팡 = 비고 쿠팡로켓프레시, 홈쇼핑 = 판매 채널명 ns홈쇼핑·공영홈쇼핑·대한통운(직택배)홈쇼핑).</div>
       <div id="shBxWrap" hidden style="margin:4px 0 8px">
         <textarea id="shBxText" rows="6" style="width:100%;font-size:12px;font-family:inherit" placeholder="날짜 12/3&#10;1차 냉장 건수=120 굴=80 T135=30&#10;1차 상온 극소1호=3 …"></textarea>
         <div class="btns" style="margin-top:4px"><button type="button" class="b primary" id="shBxGo">일반 시트 자료로 넣기</button><span style="font-size:12px;color:var(--muted)">Claude에게 박스정리표 사진을 보내 받은 텍스트를 그대로 붙여넣으세요. 같은 날짜는 새 값으로 바뀌어요.</span></div>
@@ -5371,19 +5371,36 @@ th{font-size:11px;font-weight:500;background:transparent}
   }
   function shErr(err){ var m=String(err&&err.message||""); if(/^head:/.test(m)) return "머리글에 "+m.slice(5)+" 칸이 없어요. 맞는 파일인지 확인해 주세요."; if(m==="pw") return "엑셀 암호가 달라서 열지 못했어요."; if(/^chan:/.test(m)){ var cp=m.slice(5).split("|"); return "이 파일에 "+cp[0]+" 채널 줄이 없어요"+(cp[1]?" (있는 채널: "+cp[1]+")":"")+". 맞는 버튼으로 올렸는지 확인해 주세요."; } return xlsxErr(err); }
   document.querySelectorAll("[data-sh]").forEach(function(b){ b.onclick=function(){ if(!db) return; shKind=b.getAttribute("data-sh"); $("shFile").value=""; $("shFile").click(); }; });
+  // 새 전산 통합관리 파일은 쿠팡·홈쇼핑·출고완료 버튼 중 어디에 올려도 네 곳(쿠팡·홈쇼핑·일반·도착보장)에 채널별로 나눠 저장
+  var SH_ALL=["cp","hs","il","ar"];
+  function shRun(kind, g){ return kind==="cp"?shCoupang(g):kind==="hs"?shHomeshop(g):shOutbound(g, kind==="ar"); }
+  function shIsNew(g){ var h=shHead(g,[["판매채널명"]]); return !!(h&&shNewFmt(h)); }
   $("shFile").addEventListener("change", function(){
     var fs=Array.prototype.slice.call(this.files||[]), kind=shKind, msg=$("shMsg"); if(!fs.length||!kind||!db) return;
     msg.textContent="읽는 중…";
-    var all={days:{}, lines:0, warn:[], notes:[], groups:null};
+    var acc={}, multi=false, none={};
+    function A(k){ return acc[k]=acc[k]||{days:{}, lines:0, warn:[], notes:[], groups:null}; }
     fs.reduce(function(p,f){ return p.then(function(){ return shGrids(f).then(function(g){
-      var r=kind==="cp"?shCoupang(g):kind==="hs"?shHomeshop(g):shOutbound(g, kind==="ar");
-      Object.keys(r.days).forEach(function(d){ all.days[d]=r.days[d]; }); if(r.groups){ all.groups=all.groups||{}; Object.keys(r.groups).forEach(function(gk){ var a=all.groups[gk], b=r.groups[gk]; if(!a){ all.groups[gk]=JSON.parse(JSON.stringify(b)); return; } Object.keys(b.days).forEach(function(d){ a.days[d]=(a.days[d]||0)+b.days[d]; }); }); } all.lines+=r.lines; all.warn=all.warn.concat(r.warn); if(r.note) all.notes.push(r.note); }); }); }, Promise.resolve())
+      var kinds=[kind]; if(SH_ALL.indexOf(kind)>=0 && shIsNew(g)){ kinds=SH_ALL; multi=true; }
+      kinds.forEach(function(k){
+        var r; try{ r=shRun(k, g); }catch(e){ if(kinds.length>1 && /^chan:/.test(String(e&&e.message))){ none[k]=1; return; } throw e; }
+        var all=A(k);
+        Object.keys(r.days).forEach(function(d){ all.days[d]=r.days[d]; }); if(r.groups){ all.groups=all.groups||{}; Object.keys(r.groups).forEach(function(gk){ var a=all.groups[gk], b=r.groups[gk]; if(!a){ all.groups[gk]=JSON.parse(JSON.stringify(b)); return; } Object.keys(b.days).forEach(function(d){ a.days[d]=(a.days[d]||0)+b.days[d]; }); }); } all.lines+=r.lines; all.warn=all.warn.concat(r.warn); if(r.note) all.notes.push(r.note);
+      });
+    }); }); }, Promise.resolve())
     .then(function(){
-      var gDays={}; Object.keys(all.groups||{}).forEach(function(gk){ Object.keys(all.groups[gk].days).forEach(function(d){ gDays[d]=1; }); });
-      var nd=Object.keys(all.days).length||Object.keys(gDays).length; if(!nd){ msg.textContent="넣을 날짜가 없어요. 파일 내용을 확인해 주세요."; return; }
+      function ndOf(all){ var gDays={}; Object.keys(all.groups||{}).forEach(function(gk){ Object.keys(all.groups[gk].days).forEach(function(d){ gDays[d]=1; }); }); return Object.keys(all.days).length||Object.keys(gDays).length; }
+      var ks=Object.keys(acc).filter(function(k){ return ndOf(acc[k])>0; });
+      if(!ks.length){ msg.textContent="넣을 날짜가 없어요. 파일 내용을 확인해 주세요."; return; }
       msg.textContent="저장 중…";
-      return shSave(kind, {days:all.days, warn:all.warn, note:all.notes.join(" · "), groups:all.groups}, fs.map(function(f){ return f.name; }).join(", ")).then(function(yms){
-        msg.textContent=SH_KIND[kind].label.replace(/^\S+\s/,"")+" "+nd+"일치를 저장했어요 ("+yms.map(function(y){ return +y.slice(4)+"월"; }).join(", ")+")"+(all.notes.length?" · "+all.notes.join(" · "):"")+(all.warn.length?" · 확인할 품목 "+all.warn.length+"개":"");
+      var names=fs.map(function(f){ return f.name; }).join(", ");
+      return Promise.all(ks.map(function(k){ var all=acc[k];
+        return shSave(k, {days:all.days, warn:all.warn, note:multi?"새 전산 통합관리 파일에서 나눠 저장":all.notes.join(" · "), groups:all.groups}, names).then(function(yms){ return {k:k, nd:ndOf(all), yms:yms, warn:all.warn.length, notes:all.notes}; });
+      })).then(function(rs){
+        var lab=function(k){ return SH_KIND[k].label.replace(/^\S+\s/,""); }, mons=function(yms){ return yms.map(function(y){ return +y.slice(4)+"월"; }).join(", "); };
+        if(!multi){ var r=rs[0]; msg.textContent=lab(r.k)+" "+r.nd+"일치를 저장했어요 ("+mons(r.yms)+")"+(r.notes.length?" · "+r.notes.join(" · "):"")+(r.warn?" · 확인할 품목 "+r.warn+"개":""); return; }
+        var w=rs.reduce(function(a,r){ return a+r.warn; },0), miss=SH_ALL.filter(function(k){ return !rs.some(function(r){ return r.k===k; }); });
+        msg.textContent="새 전산 파일 한 번으로 나눠 저장했어요: "+rs.map(function(r){ return lab(r.k)+" "+r.nd+"일"; }).join(", ")+" ("+mons(rs[0].yms)+")"+(miss.length?" · 줄이 없어 그대로 둔 곳: "+miss.map(lab).join(", "):"")+(w?" · 확인할 품목 "+w+"개":"");
       });
     }).catch(function(err){ console.error(err); msg.textContent=shErr(err); });
   });
