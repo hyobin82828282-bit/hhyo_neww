@@ -5,7 +5,7 @@ const grab = name => { const i = html.indexOf("function " + name + "("); assert(
   for (; j < html.length; j++) { if (html[j] === "{") d++; else if (html[j] === "}" && --d === 0) break; } return html.slice(i, j + 1); };
 const line = re => { const m = html.match(re); assert(m, String(re)); return m[0]; };
 const fns = ["shHead","shNs","shStr","shNum","shDay","shPick","shNewFmt","shDateOf","shQtyOf","shOutbound","shAirDay","shCmp","shCoupang","shCpCol","shHomeshop","shHsCol","hsMk","hsKey"];
-eval(line(/var SH_CH=\{[\s\S]*?\n  \};/) + line(/var AIR_FIND=[^\n]*/) + line(/var SH_IPSU=\{[^\n]*?\};/) + line(/var HS_MAP=\[[^;]*;/) + fns.map(grab).join(";") + ";global.T={" + fns.map(f => f + ":" + f).join(",") + "};");
+eval(line(/var SH_CH=\{[\s\S]*?\n  \};/) + line(/var SH_NEW_DC=[^\n]*/) + line(/var AIR_FIND=[^\n]*/) + line(/var SH_IPSU=\{[^\n]*?\};/) + line(/var HS_MAP=\[[^;]*;/) + fns.map(grab).join(";") + ";global.T={" + fns.map(f => f + ":" + f).join(",") + "};");
 
 // 새 양식 머리글 (필요한 칸만, 순서는 실제 파일과 같게)
 const H = ["No.","출고일련번호","합포장 번호","상품코드","업체 품목코드","상품명","판매 채널명","주문수량","송장/박스 번호","박스별 수량","수취인 명","출고상태","비고","송장번호","출고등록일","WAVE처리일","출고지시일"];
@@ -47,10 +47,10 @@ const hs = [H,
 const h = T.shHomeshop([hs]);
 assert.deepEqual(h.days, { "2027-01-02": { AP: 1, Y: 1, B: 1 } });   // 직택배 = CJ온스타일 열 B
 
-// 3-1) 전체 열(83칸) 파일에는 출고확정일이 있어서, 출고지시일보다 먼저 씀
-const H2 = H.concat(["출고확정일"]);
-const hs2 = [H2, H2.map(c => ({ "합포장 번호": "H9", "상품코드": "201978000108", "상품명": "[M냉동]교자만두", "판매 채널명": "ns홈쇼핑", "주문수량": "1", "송장번호": "N9", "박스별 수량": "1", "출고상태": "출고완료", "출고등록일": "2026-12-15 20:00:00", "WAVE처리일": "2026-12-15 20:01:00", "출고지시일": "2026-12-15 20:02:00", "출고확정일": "2026-12-16 09:00:00" })[c] || "")];
-assert.deepEqual(T.shHomeshop([hs2]).days, { "2026-12-16": { AP: 1 } });
+// 3-1) 새 양식은 출고요청일(없으면 출고지시일)로 날짜를 잡음. 출고확정일은 다음 날로 넘어가는 일이 많음
+const H2 = H.concat(["출고확정일","출고요청일"]);
+const hs2 = [H2, H2.map(c => ({ "합포장 번호": "H9", "상품코드": "201978000108", "상품명": "[M냉동]교자만두", "판매 채널명": "ns홈쇼핑", "주문수량": "1", "송장번호": "N9", "박스별 수량": "1", "출고상태": "출고완료", "출고등록일": "2026-12-15 20:00:00", "WAVE처리일": "2026-12-15 20:01:00", "출고지시일": "2026-12-15 20:02:00", "출고확정일": "2026-12-16 09:00:00", "출고요청일": "2026-12-15" })[c] || "")];
+assert.deepEqual(T.shHomeshop([hs2]).days, { "2026-12-15": { AP: 1 } });
 // 채널·비고가 빈 줄은 쿠팡·홈쇼핑에 넣지 않음
 assert.throws(() => T.shCoupang([[H, R({ "상품코드": "201978000041", "상품명": "[M냉장] 주부9단 살코기햄 1kg", "주문수량": "10", "송장번호": "E1" })]]), /chan:쿠팡/);
 

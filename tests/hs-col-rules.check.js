@@ -6,7 +6,7 @@ const grab = name => { const i = html.indexOf("function " + name + "("); assert(
 const line = re => { const m = html.match(re); assert(m, String(re)); return m[0]; };
 const fns = ["shHsCol","hsMk","hsKey","hsResolve","hsGroupsOf","hsDaysFor","hsGroupBoxes","hsUnresolved","shHomeshop","shHead","shNs","shStr","shNum","shDay","shPick","shNewFmt","shDateOf","shQtyOf"];
 global.hsRules = {}; global.shDocs = {}; global.hsOpts = null;
-eval(line(/var SH_CH=\{[\s\S]*?\n  \};/) + line(/var HS_MAP=\[[^;]*;/) + fns.map(grab).join(";") + ";global.T={" + fns.map(f => f + ":" + f).join(",") + "};");
+eval(line(/var SH_CH=\{[\s\S]*?\n  \};/) + line(/var SH_NEW_DC=[^\n]*/) + line(/var HS_MAP=\[[^;]*;/) + fns.map(grab).join(";") + ";global.T={" + fns.map(f => f + ":" + f).join(",") + "};");
 
 // 공영: 쇼핑몰명이 '공영홈쇼핑'이어도 기본표의 공영(빈 쇼핑몰) 규칙을 씀
 assert.equal(T.shHsCol("201991000083", "공영홈쇼핑"), "Y");

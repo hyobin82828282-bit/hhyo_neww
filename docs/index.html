@@ -5160,9 +5160,10 @@ th{font-size:11px;font-weight:500;background:transparent}
     var ex=Object.keys(out).map(function(c){ return c+" "+out[c]+"줄"; });
     return {rows:keep, note:"새 전산 양식"+(ex.length?" · 다른 채널이라 뺀 줄: "+ex.join(", "):"")+(cancel?" · 취소 "+cancel+"줄 뺌":""), mall:function(r){ var c=shStr(r[iCh]); if(/직택배/.test(c)) return "CJ온스타일"; if(/홈쇼핑|온스타일/.test(c)) return c; return memo(r)||c; }};
   }
-  // 날짜: 예전 양식은 첫 열 그대로, 새 양식은 그 줄에 날짜가 있는 첫 열
+  // 날짜: 예전 양식은 첫 열 그대로. 새 양식은 출고요청일(=출고지시일, 작업한 날) 먼저 — 출고확정일은 밤늦게·다음 날로 넘어가는 일이 많음 (효빈님 2027-01-02: 12/16 쿠팡로켓프레시가 12/17로 잡힘)
+  var SH_NEW_DC=["출고요청일","출고지시일","출고등록일","WAVE처리일","등록일시","출고확정일"];
   function shDateOf(h, names){
-    var cols=names.map(function(n){ return h.col(n); }).filter(function(i){ return i>=0; }), nf=shNewFmt(h);
+    var nf=shNewFmt(h), cols=(nf?SH_NEW_DC:names).map(function(n){ return h.col(n); }).filter(function(i){ return i>=0; });
     return function(r){ if(!nf) return cols.length?shDay(r[cols[0]]):""; for(var i=0;i<cols.length;i++){ var d=shDay(r[cols[i]]); if(d) return d; } return ""; };
   }
   // 수량: 새 양식은 박스별 수량(한 주문이 여러 박스면 주문수량은 첫 줄에만 있음), 없으면 수량·주문수량

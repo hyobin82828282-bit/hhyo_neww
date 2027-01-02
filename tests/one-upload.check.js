@@ -22,7 +22,7 @@ function run(kind, grid) {
   const ctx = { $: id => els[id], db: {}, shKind: kind, shGrids: () => Promise.resolve([grid]), xlsxErr: e => "ERR " + e.message,
     SH_KIND: { cp: { label: "🛒 쿠팡 출고현황" }, hs: { label: "📺 홈쇼핑 출고현황" }, il: { label: "📦 출고완료 (일반)" }, ar: { label: "🚚 출고완료 (도착보장)" } },
     shSave: (k, res) => { saved[k] = res.days; return Promise.resolve(["202612"]); } };
-  const src = "(function(){" + Object.keys(ctx).map(k => "var " + k + "=ctx." + k + ";").join("") + line(/var SH_CH=\{[\s\S]*?\n  \};/) + line(/var AIR_FIND=[^\n]*/) + line(/var SH_IPSU=\{[^\n]*?\};/) + line(/var SH_ALL=[^\n]*/) + line(/var HS_MAP=\[[^;]*;/) + fns.map(grab).join(";") + ";" + handler + "})()";
+  const src = "(function(){" + Object.keys(ctx).map(k => "var " + k + "=ctx." + k + ";").join("") + line(/var SH_CH=\{[\s\S]*?\n  \};/) + line(/var SH_NEW_DC=[^\n]*/) + line(/var AIR_FIND=[^\n]*/) + line(/var SH_IPSU=\{[^\n]*?\};/) + line(/var SH_ALL=[^\n]*/) + line(/var HS_MAP=\[[^;]*;/) + fns.map(grab).join(";") + ";" + handler + "})()";
   eval(src); els.fn.call(els.shFile);
   return new Promise(r => setTimeout(() => r({ saved, msg: els.shMsg.textContent }), 50));
 }
