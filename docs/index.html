@@ -1167,7 +1167,7 @@ th{font-size:11px;font-weight:500;background:transparent}
         <input type="file" id="jjFile" accept=".xlsx,.xlsm" multiple hidden>
         <input type="file" id="shFile" accept=".xlsx,.csv" multiple hidden>
       </div>
-      <div style="font-size:12px;color:var(--muted);margin:-2px 0 6px">새 전산 통합관리 파일은 한 파일을 여러 버튼에 올려도 돼요. 버튼마다 맞는 채널 줄만 읽어요 (도착보장 = 판매 채널명에 '도착보장'이나 '토스', 일반 = 그 밖의 채널, 쿠팡·홈쇼핑 = 비고란의 쿠팡로켓프레시·공영홈쇼핑 등).</div>
+      <div style="font-size:12px;color:var(--muted);margin:-2px 0 6px">새 전산 통합관리 파일은 한 파일을 여러 버튼에 올려도 돼요. 버튼마다 맞는 채널 줄만 읽어요 (도착보장 = 판매 채널명에 '도착보장'이나 '토스', 일반 = 그 밖의 채널, 쿠팡 = 비고 쿠팡로켓프레시, 홈쇼핑 = 비고 공영홈쇼핑·채널 ns홈쇼핑·대한통운(직택배)홈쇼핑).</div>
       <div id="shBxWrap" hidden style="margin:4px 0 8px">
         <textarea id="shBxText" rows="6" style="width:100%;font-size:12px;font-family:inherit" placeholder="날짜 12/3&#10;1차 냉장 건수=120 굴=80 T135=30&#10;1차 상온 극소1호=3 …"></textarea>
         <div class="btns" style="margin-top:4px"><button type="button" class="b primary" id="shBxGo">일반 시트 자료로 넣기</button><span style="font-size:12px;color:var(--muted)">Claude에게 박스정리표 사진을 보내 받은 텍스트를 그대로 붙여넣으세요. 같은 날짜는 새 값으로 바뀌어요.</span></div>
@@ -5139,7 +5139,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     return null;
   }
   // ---- 새 전산(통합관리) 양식: 판매 채널명·상품코드·상품명·박스별 수량(주문수량)·출고지시일. 한 파일에 채널이 섞여 있어서 버튼에 맞는 채널 줄만 읽음 ----
-  // 쿠팡·홈쇼핑은 판매 채널명이 '목우촌'이고 비고란에 쿠팡로켓프레시·공영홈쇼핑처럼 적혀 있음 (효빈님 2027-01-02)
+  // 쿠팡 = 비고 '쿠팡로켓프레시', 공영 = 비고 '공영홈쇼핑', NS = 판매 채널명 'ns홈쇼핑', CJ온스타일 = 판매 채널명 '대한통운(직택배)홈쇼핑' (효빈님 2027-01-02)
   var SH_CH={
     cp:{name:"쿠팡", ok:function(c,m){ return /로켓프레시|로켓그로스/.test(m) || /쿠팡/.test(c); }},
     hs:{name:"홈쇼핑", ok:function(c,m){ return /홈쇼핑|온스타일/.test(m) || /홈쇼핑|온스타일/.test(c); }},
@@ -5158,7 +5158,7 @@ th{font-size:11px;font-weight:500;background:transparent}
     rows.forEach(function(r){ var ch=shStr(r[iCh]), m=memo(r); if(!ch&&!m){ keep.push(r); return; } if(t.ok(ch,m)){ keep.push(r); n++; } else { var lb=ch+(m&&m!==ch?"·"+m:""); out[lb]=(out[lb]||0)+1; } });
     if(!n) throw new Error("chan:"+t.name+"|"+Object.keys(out).join(", "));
     var ex=Object.keys(out).map(function(c){ return c+" "+out[c]+"줄"; });
-    return {rows:keep, note:"새 전산 양식"+(ex.length?" · 다른 채널이라 뺀 줄: "+ex.join(", "):"")+(cancel?" · 취소 "+cancel+"줄 뺌":""), mall:function(r){ return memo(r)||shStr(r[iCh]); }};
+    return {rows:keep, note:"새 전산 양식"+(ex.length?" · 다른 채널이라 뺀 줄: "+ex.join(", "):"")+(cancel?" · 취소 "+cancel+"줄 뺌":""), mall:function(r){ var c=shStr(r[iCh]); if(/직택배/.test(c)) return "CJ온스타일"; if(/홈쇼핑|온스타일/.test(c)) return c; return memo(r)||c; }};
   }
   // 날짜: 예전 양식은 첫 열 그대로, 새 양식은 그 줄에 날짜가 있는 첫 열
   function shDateOf(h, names){
